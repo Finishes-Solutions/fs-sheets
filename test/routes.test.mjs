@@ -25,3 +25,13 @@ test('round trip for every page',()=>{for(const page of ['home','reports','dashb
 test('UUIDs inside preset ids are shortened and restored',()=>{const id='source-'+uuid;assert.equal(buildPath({page:'reports',reportId:id}),'/reports/source-3f2b8c1e9a4d4e7b8c2a1d5e6f7a8b9c');assert.equal(parsePath(buildPath({page:'reports',reportId:id}),state).reportId,id);});
 test('legacy hash links still parse',()=>{assert.deepEqual(parseLegacyHash('#/sheet?workspace=w1&sheet=sample'),{page:'sheet',workspaceId:'w1',sheetId:'sample'});assert.equal(parseLegacyHash('#/bogus'),null);});
 test('server treats app paths as the page and leaves assets alone',()=>{for(const p of ['/','/home','/sheets/abc','/test-lab'])assert.ok(isAppPath(p),p);for(const p of ['/app.js','/lib/routes.mjs','/api/state','/f/abcdefgh','/favicon.svg'])assert.ok(!isAppPath(p),p);});
+// v0.13 admin
+test('admin page and its tabs have clean paths',()=>{
+ assert.equal(buildPath({page:'admin'}),'/admin');
+ assert.equal(buildPath({page:'admin',adminTab:'audit'}),'/admin/audit');
+ assert.equal(buildPath({page:'admin',adminTab:'bogus'}),'/admin');
+ assert.deepEqual(parsePath('/admin',state),{page:'admin'});
+ assert.deepEqual(parsePath('/admin/permissions',state),{page:'admin',adminTab:'permissions'});
+ assert.deepEqual(parsePath('/admin/bogus',state),{page:'admin'});
+ assert.ok(isAppPath('/admin/users'));
+});
