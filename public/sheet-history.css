@@ -1,0 +1,45 @@
+/* Sheet History panel (v0.13 Part B). Monochrome: white, grays, charcoal. */
+dialog.wide-dialog.history-dialog{width:min(980px,calc(100vw - 32px));max-width:min(980px,calc(100vw - 32px))}
+.history-dialog .modal-body{max-height:72vh;padding-top:18px}
+.hist-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.hist-tools input[type=search]{flex:1 1 240px;min-width:180px;font-size:12px;padding:9px 12px;border:1px solid #dedede;border-radius:8px}
+.hist-tools select{font-size:11px;padding:8px 10px;border:1px solid #dedede;border-radius:8px;background:#fff;color:#444}
+.hist-export{margin-left:auto;display:flex;gap:6px}
+.hist-btn{display:inline-flex;align-items:center;border:1px solid #e3e3e3;border-radius:999px;padding:7px 13px;font-size:11px;color:#333;text-decoration:none;background:#fff}
+.hist-btn:hover{background:#f5f5f5;border-color:#d4d4d4}
+.hist-chip{display:inline-flex;align-items:center;gap:6px;background:#f0f0f0;border:1px solid #e3e3e3;border-radius:999px;padding:4px 4px 4px 11px;font-size:11px;color:#333}
+.hist-chip button{border:0;background:#e2e2e2;width:20px;height:20px;padding:0;border-radius:50%;font-size:13px;color:#555}
+.hist-list[aria-busy=true]{opacity:.55}
+.hist-none{color:#888!important;font-size:12px;padding:30px 0;text-align:center}
+.hist-group{border:1px solid #ececec;border-radius:12px;margin-bottom:12px;overflow:hidden}
+.hist-group>header{display:flex;align-items:center;gap:11px;padding:11px 14px;background:#fafafa;border-bottom:1px solid #efefef}
+.hist-group>header>div{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px}
+.hist-group>header b{font-size:12px;color:#222;font-weight:600;white-space:nowrap}
+.hist-label{font-size:11px;color:#777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-group>header time{font-size:10px;color:#777;white-space:nowrap}
+.hist-avatar{width:26px;height:26px;border-radius:50%;background:#e6e6e6;color:#444;font-size:9px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hist-group ol{list-style:none;margin:0;padding:0}
+.hist-entry{display:flex;gap:12px;padding:10px 14px;border-top:1px solid #f3f3f3;align-items:flex-start}
+.hist-entry:first-child{border-top:0}
+.hist-tag{flex:0 0 118px;font-size:10px;color:#555;background:#f3f3f3;border:1px solid #e8e8e8;border-radius:5px;padding:3px 7px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-main{flex:1;min-width:0}
+.hist-what{font-size:12px;color:#333;line-height:1.5;overflow-wrap:anywhere}
+.hist-what b{font-weight:600}
+.hist-ctx{color:#888}
+.hist-change{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-top:4px;font-size:12px;line-height:1.5}
+.hist-before{color:#888;text-decoration:line-through;text-decoration-color:#bbb;overflow-wrap:anywhere;max-width:45%}
+.hist-after{color:#171717;font-weight:550;overflow-wrap:anywhere;max-width:45%}
+.hist-arrow{color:#aaa}
+.hist-empty{color:#aaa;font-style:italic;font-weight:400;text-decoration:none}
+.hist-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:3px}
+.hist-meta:empty{display:none}
+.hist-link{border:0;background:none;padding:0;font-size:10px;color:#666;text-decoration:underline;text-underline-offset:2px;border-radius:0}
+.hist-link:hover{background:none;color:#222}
+.hist-meta details{font-size:10px;color:#777}
+.hist-meta summary{cursor:pointer}
+.hist-meta pre{margin:6px 0 0;padding:9px;border-radius:7px;font-size:10px;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.hist-pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:6px;font-size:11px;color:#777}
+.hist-pager span{margin-right:auto}
+.hist-pager button{font-size:11px;padding:6px 13px}
+.hist-pager button:disabled{opacity:.4}
+@media (max-width:640px){.hist-tag{flex-basis:auto}.hist-entry{flex-direction:column;gap:6px}.hist-export{margin-left:0}}
