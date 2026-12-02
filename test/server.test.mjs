@@ -27,6 +27,7 @@ test('API persists, applies rules, prevents stale writes, and restores undo',asy
  assert.equal((await post('/api/undo',{revision:proofSaved.revision},clientHeaders)).status,200);assert.equal((await get()).state.sheets[0].rows[0].proofs,undefined);
  assert.equal((await fetch(url+'/lib/proofs.mjs')).status,200);
  assert.equal((await fetch(url+'/lib/reporting.mjs')).status,200);
+ for(const p of ['/lib/search.mjs','/command-palette.mjs','/command-palette.css'])assert.equal((await fetch(url+p)).status,200,p);// v0.13 search
  assert.equal((await fetch(url+'/')).status,200);assert.equal((await fetch(url+'/lib/formulas.mjs')).status,200);
  }finally{if(proc.exitCode===null)await stop();await rm(dir,{recursive:true,force:true});}
 });

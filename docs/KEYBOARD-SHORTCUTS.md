@@ -48,3 +48,13 @@ See [UX-REVIEW-2026-11.md](UX-REVIEW-2026-11.md) for verification details.
 - **Fill handle**: drag the square at the corner of a selection.
 - **Drag a row number or column title** to move it.
 - **Row panel**: ↑/↓ step rows, ←/→ switch tabs, ⌘Enter posts a comment, Esc closes.
+
+## Update — v0.13 command palette
+
+- **⌘K / Ctrl+K** opens the command palette from anywhere: pages, a selected grid cell, search boxes and other inputs. Press it again (or Esc, or click outside) to close. The search buttons in the top bar and the left rail open it too, as do ⌘/ and ⇧⌘F on a sheet.
+- **Exceptions:** while typing in a grid cell, ⌘K stays *Cell hyperlink*; over another open dialog it does nothing, so a half-filled form is never lost. ⌘⌥K still opens the formula editor.
+- It searches sheets (with workspace › folder), workspaces, folders, reports, dashboards, forms, automations, portfolios, scenarios, DataTables, Dynamic Views, people, app pages and common actions (New sheet, New workspace, Import…). On a sheet it also finds rows by the primary column (from the second typed character).
+- Ranking: exact, then starts with, then word start, then all words, then contains, then letters in order (fuzzy). Recently opened items and the current workspace rank higher within each level. Matched letters are highlighted.
+- **↑ / ↓** move (wrapping), **Enter** opens, **⌘Enter / Ctrl+Enter** (or ⌘-click) opens in a new tab when the item has its own address, **Tab / Shift+Tab** jump between groups, mouse hover selects. *Show N more…* expands a group.
+- With nothing typed it lists your last 10 opened items (kept in this browser) plus quick pages and actions.
+- Inside a sheet the palette also offers *Go to row…*, *Automations for this sheet*, *Hyperlink for the selected cell* and *Formula editor*.
