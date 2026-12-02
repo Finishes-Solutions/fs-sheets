@@ -1,0 +1,15 @@
+# Local dev: docker compose up --build -d  ->  http://localhost:4317
+services:
+  sheets:
+    build: .
+    hostname: sheets-docker      # stable name so the app's one-server lock survives container recreation
+    ports:
+      - "127.0.0.1:4317:4317"   # only reachable from this computer
+    environment:
+      SHEETS_BACKUP_DIR: /app/data/backups
+    volumes:
+      - .:/app                    # live source; node --watch restarts on server changes
+      - node_modules:/app/node_modules
+      - ./data:/app/data          # SQLite database persists here (gitignored)
+volumes:
+  node_modules:

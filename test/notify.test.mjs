@@ -23,7 +23,7 @@ test('emails respect each person\'s address and preferences; digest groups unrea
   const st=ws();const items=[{id:'1',to:'Pat',kind:'watch',text:'x',sheetId:'s',at:'2026-11-03T10:00:00Z'},{id:'2',to:'Lee',kind:'watch',text:'y',sheetId:'s'},{id:'3',to:'Sam',kind:'mention',text:'z',sheetId:'s'},{id:'4',to:'Lee',kind:'mention',text:'Lee was mentioned',sheetId:'s'}];
   const mails=emailsForItems(items,st,{appUrl:'http://office:4317'});
   assert.deepEqual(mails.map(m=>m.to+':'+m.kind),['pat@example.com:watch','lee@example.com:mention'],'Lee turned off watch emails; Sam has no address');
-  assert.match(mails[0].text,/http:\/\/office:4317\/#\/sheet\?workspace=w&sheet=s/);
+  assert.match(mails[0].text,/http:\/\/office:4317\/sheets\/s\b/);
   st.inbox=items.map(i=>({...i,at:'2026-11-03T10:00:00Z',read:false}));
   const d=digestFor(st.people[0],st,{since:'2026-11-02T10:00:00Z'});assert.match(d.subject,/1 unread/);
   assert.equal(digestFor(st.people[1],st,{}),null,'digest off');

@@ -4,6 +4,7 @@ import './date-picker.js';
 import {parseTSV,encodeTSV,pastePlan,clipboardPayload,internalPasteMatrix} from '/grid-clipboard.mjs';
 import {workspacePlan,inferSheetMappings,buildBulkChanges,mergeScenarioChanges} from '/lib/planning-workspace.mjs';
 import {preferredWorkspaceId,resolveLocation} from '/lib/navigation.mjs';
+import {buildPath,parsePath,parseLegacyHash} from '/lib/routes.mjs';
 import {scheduleSheet,captureBaseline} from '/lib/scheduling.mjs';
 import {upsertTable,snapshotTable,scenarioSummary,recommendSelection,fieldPolicy} from '/lib/advanced-planning.mjs';
 import {portfolioMetrics,scenarioState,viewRows} from '/lib/planning.mjs';
@@ -230,7 +231,7 @@ const currentSheets=()=>state.sheets.filter(s=>s.workspaceId===workspaceId);
 const sourceFields=()=>[...new Set(currentSheets().flatMap(s=>s.columns.map(c=>c.name)))];
 const sourceChecks=(ids,prefix='source')=>`<div class="source-checks">${currentSheets().map(s=>`<label class="check-field"><input type="checkbox" name="${prefix}-${s.id}" ${ids.includes(s.id)?'checked':''}>${icon('sheet',15)}<span>${esc(s.name)}</span><small>${s.rows.length} rows</small></label>`).join('')}</div>`;
 
-let lastSavedLocation='';
+let lastSavedLocation='',routeReady=false;
 // Other inputs in the page (search boxes, row jump, record search…) are found again after a re-render by id,
 // data-record-search or name, keeping what was typed and the caret.
 function fieldFocusKey(a){if(a?.matches?.('button.app-select')&&a.previousElementSibling?.tagName==='SELECT'){const k=fieldFocusKey(a.previousElementSibling);return k&&{...k,enhanced:true};}if(!a||a===document.body||!app.contains(a)||!a.matches('input,textarea,select')||a.classList.contains('cell-input'))return null;const sel=a.id?'#'+CSS.escape(a.id):a.dataset.recordSearch?`[data-record-search="${CSS.escape(a.dataset.recordSearch)}"]`:a.name?`${a.tagName.toLowerCase()}[name="${CSS.escape(a.name)}"]`:null;if(!sel)return null;let start=null,end=null,dir;try{start=a.selectionStart;end=a.selectionEnd;dir=a.selectionDirection;}catch{}return {sel,value:a.value,checked:a.checked,start,end,dir,tag:a.tagName};}
@@ -258,7 +259,7 @@ function render(){
  renderRowPanel();
  if(document.body.classList.contains('tv-mode'))tvClock();
  try{paintPresence();}catch{}
- const route=new URLSearchParams({workspace:workspaceId||''});if(page==='sheet')route.set('sheet',sheetId);if(page==='reports')route.set('report',reportId);if(planningLabels[page]&&planningSelection)route.set('item',planningSelection);{const hash='#/'+page+'?'+route;if(location.hash!==hash)history.replaceState(null,'',hash);}
+ {const next=buildPath({page,sheetId,reportId,dashboardId,planningSelection});if(location.pathname!==next||location.hash){if(routeReady&&location.pathname!==next)history.pushState(null,'',next);else history.replaceState(null,'',next);}routeReady=true;}
 }
 
 function defaultReport(){return {...workspacePlan(state,workspaceId),id:'all-work',name:'All work',description:'Live results from your workspace, with suggested field mappings.',columns:['$task','$sheet','$status','$owner','$due'],filters:[],groupBy:'$sheet',sortBy:'$due',statusColumn:'$status',dateColumn:'$due'};}
@@ -708,8 +709,8 @@ function planningEmptyState(key){const copy={portfolios:['Bring your projects to
 function sheetDescription(s){if(s.source&&/^Imported (Excel export|from CSV)/.test(s.description||'')){const count=s.columns.filter(c=>c.formula&&c.formulaInference).length;return 'Imported from '+s.source.file+(count?' · '+count+' inferred formula column'+(count===1?'':'s')+' · Details in Formula audit':'');}return s.description||'A shared place for every detail.';}
 
 
-function readRoute(){const [path,search='']=location.hash.slice(1).split('?'),candidate=path.replace(/^\//,''),params=new URLSearchParams(search);if(!['home','sheet','reports','dashboards','forms','automations','activity','testing',...Object.keys(planningLabels)].includes(candidate))return;const locationState=resolveLocation(state,{page:candidate,workspaceId:params.get('workspace')||workspaceId,sheetId:params.get('sheet')||sheetId,view,reportId:params.get('report')||reportId,dashboardId});({page,workspaceId,sheetId,reportId}=locationState);planningSelection=params.get('item')||'';}
-window.addEventListener('hashchange',()=>{if(state){readRoute();render();}});
+function readRoute(){const r=location.hash.startsWith('#/')?parseLegacyHash(location.hash):parsePath(location.pathname,state);if(!r)return;const locationState=resolveLocation(state,{page:r.page,workspaceId:r.workspaceId||workspaceId,sheetId:r.sheetId||sheetId,view,reportId:r.reportId||reportId,dashboardId:r.dashboardId||dashboardId});({page,workspaceId,sheetId,reportId,dashboardId}=locationState);planningSelection=r.planningSelection||'';}
+window.addEventListener('popstate',()=>{if(state){readRoute();render();}});
 function cachedReport(r){const key=revision+JSON.stringify(r);if(reportResultCache?.key!==key)reportResultCache={key,result:runReport(state,r)};return reportResultCache.result;}
 function reportVisibleGroups(result,r){const key=JSON.stringify(r);if(key!==reportKey){reportPage=0;reportKey=key;}reportPage=Math.min(reportPage,Math.max(0,Math.ceil(result.rows.length/100)-1));const ordered=result.groups.flatMap(g=>g.rows),ids=new Set(ordered.slice(reportPage*100,reportPage*100+100));return result.groups.map(g=>({...g,totalRows:g.rows.length,rows:g.rows.filter(r=>ids.has(r))})).filter(g=>g.rows.length);}
 function reportMappingFields(report){return currentSheets().map(s=>{const mapping=report.sheetMappings?.[s.id]||inferSheetMappings(s);return `<details class="mapping-details"><summary>${esc(s.name)}</summary><div class="form-two">${[['titleColumn','Item title'],['statusColumn','Status'],['progressColumn','Progress / % complete'],['ownerColumn','Owner'],['dueColumn','Due date'],['costColumn','Cost']].map(([key,label])=>selectField(label,'report-map-'+s.id+'-'+key,[{value:'',label:'Not mapped'},...s.columns.map(c=>({value:c.id,label:c.name}))],mapping[key]||'')).join('')}</div></details>`;}).join('');}
@@ -1087,7 +1088,7 @@ function paintPresence(){
  if(head&&here.length){const names=[...new Map(here.map(p=>[p.name,p])).values()];head.insertAdjacentHTML('afterbegin',`<div class="peer-badges" role="status" aria-label="${esc(names.map(p=>p.name).join(', '))} also here">${names.slice(0,4).map(p=>`<span class="peer-badge" title="${esc(p.name)}${p.editing?' (editing)':' (viewing)'}">${esc(initials(p.name))}</span>`).join('')}${names.length>4?`<span class="peer-badge more">+${names.length-4}</span>`:''}</div>`);}
  for(const p of here){if(!p.rowId)continue;const tr=document.querySelector(`input.row-check[data-row="${CSS.escape(p.rowId)}"]`)?.closest('tr');if(!tr)continue;tr.classList.add('peer-row');const num=tr.querySelector('.row-num');if(num&&!num.querySelector('.peer-badges'))num.insertAdjacentHTML('beforeend',`<span class="peer-badges inline"><span class="peer-badge small" title="${esc(p.name)}">${esc(initials(p.name))}</span></span>`);if(p.colId){const td=tr.querySelector(`td[data-grid-col="${CSS.escape(p.colId)}"]`);if(td){td.classList.add('peer-cell');td.dataset.peer=p.name+(p.editing?' is editing':'');}}}
 }
-document.addEventListener('focusin',queuePresence);document.addEventListener('click',queuePresence);window.addEventListener('hashchange',queuePresence);
+document.addEventListener('focusin',queuePresence);document.addEventListener('click',queuePresence);window.addEventListener('popstate',queuePresence);
 setInterval(()=>{if(liveOK&&!document.hidden)sendPresence(true);},25000);
 window.addEventListener('pagehide',()=>{fetch('/api/presence',{method:'POST',headers:{'Content-Type':'application/json','X-Sheets-Tester':testerName,'X-Sheets-Client':clientId},body:'{"leave":true}',keepalive:true}).catch(()=>{});});
 
