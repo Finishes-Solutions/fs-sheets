@@ -27,10 +27,6 @@ test('cells, badges and the viewer get the right file data; old data: files stil
  assert.deepEqual(v,{id:ID,attachmentId:ID,name:'Pour 3.JPG',mime:'image/jpeg',size:2048,url:'/api/files/'+ID,downloadUrl:'/api/files/'+ID+'?download=1',thumbUrl:'/api/files/'+ID+'/thumb',createdBy:'Ana',createdAt:'2026-12-01T10:00:00Z',legacy:false});
  assert.equal(m.viewerFile(legacy).legacy,true);
  assert.deepEqual(m.attachmentFor({id:ID,name:'a.pdf',mime:'application/pdf',size:9,createdAt:'t'},{columnId:'cf',by:'Bo'}),{id:ID,fileId:ID,name:'a.pdf',type:'application/pdf',size:9,at:'t',by:'Bo',columnId:'cf'});
- // openFiles hands the list and index to openFileViewer (Part L's viewer; the placeholder opens a tab).
- const opened=[];globalThis.window={open:(...a)=>opened.push(a)};
- m.openFiles([legacy,stored],1);assert.deepEqual(opened,[['/api/files/'+ID,'_blank','noopener']]);
- delete globalThis.window;
 });
 
 test('uploadFile/uploadFiles: chunks with progress, column rules checked first, attachment returned',async()=>{

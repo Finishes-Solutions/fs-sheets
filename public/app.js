@@ -33,6 +33,7 @@ import {initColumnsData,dataColumnSettings,dataEditor,dataCellField,readDataCell
 import {initAccessUI,applyAccessUI,accessReadOnly,readOnlyCell,noAccessTitle,checkNoAccessRoute,accessInboxButton} from '/access-ui.mjs';// v0.14 access: view-only sheets, #NO ACCESS, request access
 import {refreshSheetHistory} from '/sheet-history.mjs';import {refreshPalette} from '/command-palette.mjs';// v0.14 audit: History panel and ⌘K refresh on live changes
 import {initTrash,trashPage,refreshTrash} from '/trash.mjs';// v0.14 trash: /trash page, Delete workspace
+import {openFileViewer,attachmentFiles} from '/file-viewer.mjs';// v0.15 viewer
 import {initColumnsField,fieldCell,fieldFormField,fieldReadField,fieldColumnSections,hoursFooter} from '/columns-field.mjs';import {hoursTotals} from '/lib/columns-field.mjs';// v0.14 columns-field
 import {initFiles,fileSrc,fileHref,fileSizeLabel,fileThumbHTML,openFiles,uploadAttachment,uploadFiles,attachmentFor} from '/files.mjs';import {isStoredFile,thumbUrl} from '/lib/files-state.mjs';// v0.15 files: uploads to file storage, thumbnails, the file viewer
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1277,10 +1278,7 @@ Object.assign(actions,{
   const cells={};try{for(const c of s.columns.filter(c=>!c.hidden&&!isReadOnly(c))){if(init&&!pdChanged(init,cur,c))continue;const v=readCellField(c,'pd-'+c.id,f,r.cells[c.id],s);validateCell(c,v);if(JSON.stringify(v??'')!==JSON.stringify(r.cells[c.id]??''))cells[c.id]=v;}}catch(e){toast(e.message);return;}
   if(!Object.keys(cells).length){toast('No changes to save.');return;}
   const ok=await mutate('Edited row details',n=>Object.assign(n.sheets.find(x=>x.id===s.id).rows.find(x=>x.id===r.id).cells,cells));if(ok){toast('Saved');if(rowPanelState?.rowId===r.id&&rowPanelState.tab==='details')renderRowPanel(true);}},
- 'preview-attachment':el=>{const a=sheet().rows.find(r=>r.id===el.dataset.row)?.attachments.find(x=>x.id===el.dataset.id);if(!a)return;
-  if(isStoredFile(a)){const list=sheet().rows.find(r=>r.id===el.dataset.row).attachments;return openFiles(list,list.indexOf(a));}// v0.15 files: openFileViewer(files,index)
-  if(isPdf(a)){const bin=atob(a.data.split(',')[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);return;}
-  modal(a.name,`<figure class="file-preview"><img src="${esc(a.data)}" alt="${esc(a.name)}"><figcaption>${esc(a.type||'')} · ${fileSize(a)}</figcaption></figure>`,()=>true,'Close');dialog.classList.add('wide-dialog','preview-dialog');}
+ 'preview-attachment':el=>{const r=sheet().rows.find(r=>r.id===el.dataset.row),a=r?.attachments.find(x=>x.id===el.dataset.id);if(!a)return;openFileViewer(attachmentFiles(r.attachments),r.attachments.indexOf(a),{context:title(sheet(),r),toast});}// v0.15 viewer: row attachments open in the shared file viewer
 });
 
 // ---- Automatic folder imports ----

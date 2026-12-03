@@ -4,6 +4,7 @@
 // on top of the row dialog without discarding it.
 import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
 import {imageAttachments,signatureText,formatHours,formatTime,isFieldType} from '/lib/columns-field.mjs';
+import {openFileViewer,attachmentFiles} from './file-viewer.mjs';// v0.15 viewer
 import {validateCell} from '/lib/columns.mjs';
 import {qrSVG} from '/lib/qr.mjs';
 import {fileThumbHTML,fileSizeLabel,openFiles,uploadFiles,attachmentFor,droppedFiles} from './files.mjs';import {isStoredFile,FILE_KIND_PRESETS} from '/lib/files-state.mjs';// v0.15 files: the image type is the Files column
