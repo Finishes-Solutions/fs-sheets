@@ -4,7 +4,7 @@
 // for page==='trash' and calls refreshTrash() after live changes. This module repaints only #trash-list.
 import {removeWorkspace,filterTrash,daysLeft,describeCount,KIND_LABEL} from '/lib/trash-state.mjs';
 
-const KINDS=[['','Everything'],['sheet','Sheets'],['workspace','Workspaces'],['row','Rows'],['file','Files']/* v0.15 files */,['form','Forms']/* v0.16 Q */];
+const KINDS=[['','Everything'],['sheet','Sheets'],['workspace','Workspaces'],['row','Rows'],['file','Files']/* v0.15 files */,['form','Forms']/* v0.16 Q */,['dashboard','Dashboards'],['report','Reports'],['folder','Folders']/* SHELL-01 */];
 let ctx={getState:()=>null,apply:()=>{},busy:()=>false,toast:m=>console.info(m),icon:()=>'',esc:s=>String(s??''),modal:()=>{},dialog:null,mutate:async()=>false,navigate:()=>{},actions:null,headers:null};
 const data={status:'idle',items:[],days:30,error:'',code:0};
 let query='',kind='',seq=0,notice=null,cssLoaded=false;
@@ -71,7 +71,7 @@ async function restore(item,workspaceId=null){
  try{
   const x=await api(`/api/trash/${encodeURIComponent(item.id)}/restore`,workspaceId?{workspaceId}:{});
   ctx.apply(x);const r=x.restored||{};
-  notice={text:`Restored ${KIND_LABEL[item.kind]?.toLowerCase()||'item'} “${item.name}”.`,loc:r.kind==='workspace'?{page:'home',workspaceId:r.workspaceId}:r.kind==='form'?{page:'forms',workspaceId:r.workspaceId}/* v0.16 Q */:r.sheetId?{page:'sheet',sheetId:r.sheetId,workspaceId:r.workspaceId}:null};
+  notice={text:`Restored ${KIND_LABEL[item.kind]?.toLowerCase()||'item'} “${item.name}”.`,loc:r.kind==='workspace'?{page:'home',workspaceId:r.workspaceId}:r.kind==='form'?{page:'forms',workspaceId:r.workspaceId}/* v0.16 Q */:r.kind==='dashboard'?{page:'dashboards',workspaceId:r.workspaceId}:r.kind==='report'?{page:'reports',workspaceId:r.workspaceId}:r.kind==='folder'?{page:'home',workspaceId:r.workspaceId}/* SHELL-01 */:r.sheetId?{page:'sheet',sheetId:r.sheetId,workspaceId:r.workspaceId}:null};
   data.items=data.items.filter(y=>y.id!==item.id);paint();ctx.toast(notice.text);load(true);
  }catch(e){
   if(e.data?.needsWorkspace)return chooseWorkspace(item);

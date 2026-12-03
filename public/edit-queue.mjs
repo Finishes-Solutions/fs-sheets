@@ -5,7 +5,7 @@
 // activity and automation results are never overwritten by a stale client copy.
 // Edits that create ids (new rows, columns) receive the same ids every time they are replayed.
 export function createEditQueue({getState,setState,send,clone=structuredClone,newId=()=>crypto.randomUUID(),onChange=()=>{},onConflict=()=>{},onError=()=>{}}){
- let confirmed=null,chain=Promise.resolve(),conflict=null,replay=null;
+ let confirmed=null,chain=Promise.resolve(),conflict=null,replay=null,held=false;// held: a save got 401 (signed out); edits stay queued and shown until retryHeld()
  const pending=[];
  const id=()=>{if(!replay)return newId();if(replay.i<replay.ids.length)return replay.ids[replay.i++];const v=newId();replay.ids.push(v);replay.i++;return v;};
  const apply=(op,target)=>{replay={ids:op.ids,i:0};try{op.fn(target);}finally{replay=null;}};
@@ -13,15 +13,19 @@ export function createEditQueue({getState,setState,send,clone=structuredClone,ne
  const drop=op=>{const i=pending.indexOf(op);if(i>=0)pending.splice(i,1);};
  async function run(op){
   if(conflict){drop(op);rebuild();return false;}
+  if(held){op.held=true;return false;}
   const next=clone(confirmed);
   try{apply(op,next);}catch(e){drop(op);rebuild();throw e;}
   try{const saved=await send(next,op.label,confirmed);confirmed=saved;drop(op);rebuild();return true;}
-  catch(e){if(e.status===409){conflict=next;onConflict(next,e);}drop(op);rebuild();onError(e);return false;}
+  catch(e){if(e.status===401){held=true;op.held=true;onChange();onError(e);return false;}if(e.status===409){conflict=next;onConflict(next,e);}drop(op);rebuild();onError(e);return false;}
  }
  return {
   id,
   get pending(){return pending.length;},
   get conflict(){return conflict;},
+  get held(){return held;},
+  // After signing in again: send the held edits, in order.
+  retryHeld(){if(!held)return chain;held=false;const ops=pending.filter(op=>op.held);for(const op of ops){delete op.held;const result=chain.then(()=>run(op));chain=result.catch(()=>false);}onChange();return chain;},
   clearConflict(){conflict=null;},
   // Use when the server state changes outside the queue (undo/redo, reload) while edits may be pending.
   replaceConfirmed(next){if(pending.length){confirmed=next;rebuild();}else{setState(next);onChange();}},

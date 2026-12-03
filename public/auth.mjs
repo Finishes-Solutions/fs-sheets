@@ -4,7 +4,7 @@ import {openNotificationSettings,loadAccountPeople} from './notify-settings.mjs'
 let me=null,ended=false;
 export const currentUser=()=>me;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function loadCss(){if(document.querySelector('link[data-auth-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='/auth.css?v=0.14.0';l.dataset.authCss='';document.head.appendChild(l);}
+function loadCss(){if(document.querySelector('link[data-auth-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='/auth.css?v=0.16.1';l.dataset.authCss='';document.head.appendChild(l);}
 async function post(url,body){
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
  let x={};try{x=await r.json();}catch{}
@@ -18,10 +18,10 @@ function continueToApp(){
 }
 const field=(label,name,type,autocomplete,extra='')=>`<label class="auth-field">${esc(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" required ${extra}></label>`;
 
-function showAuth(mode,note=''){
- loadCss();document.body.classList.add('auth-mode');
- const setup=mode==='setup',host=document.getElementById('app')||document.body;
- host.innerHTML=`<main class="auth-screen"><form class="auth-card" id="auth-form" novalidate>
+function showAuth(mode,note='',{overlay=null,onDone=continueToApp}={}){
+ loadCss();if(!overlay)document.body.classList.add('auth-mode');
+ const setup=mode==='setup',host=overlay||document.getElementById('app')||document.body;
+ host.innerHTML=`<main class="auth-screen${overlay?' auth-overlay-screen':''}"><form class="auth-card" id="auth-form" novalidate>
   <h1 class="auth-brand">sheets</h1>
   <p class="auth-lead">${setup?'Welcome. Create the first account. It becomes the administrator, who adds everyone else and shares workspaces.':esc(note||'Sign in to continue.')}</p>
   ${setup?field('Your name','name','text','name','maxlength="80" autofocus'):''}
@@ -40,7 +40,7 @@ function showAuth(mode,note=''){
   if(!String(f.email||'').trim()||!f.password)return error.textContent='Enter your email and password.';
   if(setup&&f.password!==f.confirm)return error.textContent='The passwords do not match.';
   submit.disabled=true;
-  try{await post(setup?'/api/auth/setup':'/api/auth/login',setup?{name:f.name,email:f.email,password:f.password}:{email:f.email,password:f.password});continueToApp();}
+  try{await post(setup?'/api/auth/setup':'/api/auth/login',setup?{name:f.name,email:f.email,password:f.password}:{email:f.email,password:f.password});await onDone();}
   catch(err){error.textContent=err.message;submit.disabled=false;form.querySelector('[name="password"]').select();}
  });
 }
@@ -54,7 +54,11 @@ export async function ensureSignedIn(){
  return new Promise(()=>{});
 }
 // Call when an API answers 401 while signed in (session expired, signed out elsewhere, deactivated).
-export function sessionEnded(){if(!me||ended)return;ended=true;closeMenu();document.querySelectorAll('dialog[open]').forEach(d=>d.close());showAuth('login','Your session ended. Sign in again to continue.');}
+// ADMIN-01: sign in again over the app (not instead of it), so unsaved edits survive. onResume runs after signing back in as
+// the same person (it replays the held edits); someone else signing in reloads the page.
+export function sessionEnded(onResume=null,unsaved=0){if(!me||ended)return;ended=true;closeMenu();document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+ const overlay=document.createElement('div');overlay.className='auth-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');document.body.appendChild(overlay);
+ const was=me;showAuth('login','Your session ended'+(unsaved?`, so ${unsaved===1?'1 change wasn’t':unsaved+' changes weren’t'} saved yet. Sign in again and they will be saved.`:'. Sign in again to continue.'),{overlay,onDone:async()=>{let info=null;try{info=await (await fetch('/api/auth/me',{cache:'no-store'})).json();}catch{}if(!info?.user||info.user.id!==was.id)return continueToApp();me=info.user;window.sheetsUser=me;ended=false;overlay.remove();await onResume?.();}});}
 
 let menu=null;
 function closeMenu(){menu?.remove();menu=null;document.removeEventListener('mousedown',outside,true);document.removeEventListener('keydown',onKey,true);}

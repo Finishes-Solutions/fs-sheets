@@ -21,12 +21,13 @@ export function pastePlan({matrix,rows,columns,rowIndex,columnIndex}){
 }
 
 function clipboardValue(c,value){
+ if(c.type==='percent'&&typeof value==='number')return value;// ROW-01: an internal copy keeps the stored fraction
  let v=String(value);if(v.startsWith('='))return v;
  if(['number','currency','percent'].includes(c.type)){
   v=v.trim();let negative=false;if(/^\(.*\)$/.test(v)){negative=true;v=v.slice(1,-1);}
   v=v.replace(/^[$£€]\s*/,'');const percent=v.endsWith('%');if(percent)v=v.slice(0,-1);
   if(/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(v))v=v.replaceAll(',','');
-  if(percent&&Number.isFinite(Number(v)))v=String(Number(v)/100);if(negative)v='-'+v;
+  if(percent&&Number.isFinite(Number(v)))v=c.type==='percent'?v+'%':String(Number(v)/100);if(negative)v='-'+v;// ROW-01: percent columns parse "25%" themselves
  }
  if(c.type==='date'){const m=v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)v=m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');}
  return v;

@@ -33,3 +33,6 @@ body.auth-mode{background:#f5f5f6;margin:0}
 .notify-hour select{display:block;width:100%;height:38px;margin-top:6px;border:1px solid #d6d6da;border-radius:8px;padding:0 10px;font:inherit;font-weight:400;font-size:14px;background:#fff;color:#1d1d1f}
 .notify-hour select:disabled{color:#9a9aa0;background:#f6f6f7}
 .notify-note{background:#f5f5f6;border:1px solid #e6e6e8;border-radius:8px;padding:8px 10px;font-size:12px;color:#55555a;margin:0 0 12px;line-height:1.45}
+/* ADMIN-01: sign in again over the app after the session ends */
+.auth-overlay{position:fixed;inset:0;z-index:1000;background:#30303055;backdrop-filter:blur(3px)}
+.auth-overlay .auth-overlay-screen{min-height:100%}
