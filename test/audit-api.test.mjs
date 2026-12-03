@@ -69,7 +69,7 @@ test('audit API: patch, full save, undo/redo, form submission are audited; searc
 
   // 6. Export: CSV (sheet history and system-wide) and JSON.
   let r=await fetch(`${B}/api/audit/export?format=csv&action=cell.update`);assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/text\/csv/);assert.match(r.headers.get('content-disposition'),/attachment; filename="audit-log-/);
-  let csv=(await r.text()).replace(/^﻿/,'');const lines=csv.trim().split('\r\n');assert.equal(lines[0],'id,at,user_id,user_name,action,entity_type,entity_id,workspace_id,sheet_id,row_id,column_id,summary,before,after,details,client,ip');
+  let csv=(await r.text()).replace(/^﻿/,'');const lines=csv.trim().split('\r\n');assert.equal(lines[0],'id,at,user_id,user_name,action,entity_type,entity_id,workspace_id,sheet_id,row_id,column_id,summary,before,after,details,client,ip,item');// v0.14 audit: + item
   assert.ok(lines.length>=2&&lines.slice(1).every(l=>l.includes(',cell.update,')));assert.match(csv,/Blocked by permit/);
   r=await fetch(`${B}/api/sheets/${sh.id}/history/export?format=csv`);csv=await r.text();assert.match(csv,/form\.submit/);
   r=await fetch(`${B}/api/audit/export?format=json&q=permit`);const json=await r.json();assert.equal(json.length,1);assert.equal(json[0].after,'Blocked by permit');

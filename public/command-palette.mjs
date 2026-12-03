@@ -8,7 +8,7 @@ let index=null,indexKey='',rowIndex=null,rowKey='',view={options:[]},active=0,ex
 export const perf={index:0,rows:0,search:0};// last timings in ms (shown in the dev console via window.sheetsPalettePerf)
 
 const PLANNING={portfolios:['Portfolio','portfolios'],scenarios:['Scenario','scenarios'],dataTables:['DataTable','dataTables'],dynamicViews:['Dynamic View','dynamicViews']};
-const PAGES=[['home','Home','home','browse workspace overview hub'],['reports','Reports','reports','pdf'],['dashboards','Dashboards','dashboards','charts widgets'],['forms','Forms','forms','intake'],['automations','Automations','automations','workflows rules'],['activity','Activity','activity','history recent changes'],['testing','Test lab','testing','testing feedback checklist'],['portfolios','Portfolios','portfolios','planning'],['scenarios','Scenario planning','scenarios','planning what if'],['dataTables','DataTables','dataTables','data records'],['dynamicViews','Dynamic View','dynamicViews','focused view']];
+const PAGES=[['home','Home','home','browse workspace overview hub'],['reports','Reports','reports','pdf'],['dashboards','Dashboards','dashboards','charts widgets'],['forms','Forms','forms','intake'],['automations','Automations','automations','workflows rules'],['activity','Activity','activity','history recent changes'],['testing','Test lab','testing','testing feedback checklist'],['portfolios','Portfolios','portfolios','planning'],['scenarios','Scenario planning','scenarios','planning what if'],['dataTables','DataTables','dataTables','data records'],['dynamicViews','Dynamic View','dynamicViews','focused view'],['trash','Trash','trash','deleted restore recycle bin']/* v0.14 trash */];
 const ACTIONS=[['new-sheet','New sheet','plus','create add'],['new-workspace','New workspace','plus','create add'],['new-folder','New folder','plus','create add'],['new-report','New report','plus','create add'],['new-dashboard','New dashboard','plus','create add'],['new-form','New form','plus','create add'],['new-automation','New automation','plus','create add workflow'],['new-from-template','New project from template','plus','create add'],['import','Import…','download','excel csv workbook upload restore backup'],['smartsheet-import','Import from Smartsheet','download','upload'],['team-people','People & notifications','user','users team email'],['keyboard-help','Keyboard shortcuts','help','keys hotkeys'],['help','Help','help','guide']];
 const SHEET_ACTIONS=[['go-to-row','Go to row…','arrow','jump number'],['sheet-automations','Automations for this sheet','automations','workflows'],['cell-hyperlink','Hyperlink for the selected cell','link','url link'],['formula-editor','Formula editor','sheet','formulas']];
 const QUICK=['page:home','page:reports','page:dashboards','page:activity','action:new-sheet','action:new-workspace','action:import'];
@@ -76,13 +76,22 @@ function onKey(e){
  if(mod&&k.toLowerCase()==='k'){e.preventDefault();close(true);}
 }
 
-function update(resetActive){
+// v0.14 audit: after a live change, re-run the open palette's search on the new state, keeping the
+// typed text, the highlighted item and the scroll position.
+export function refreshPalette(){
+ if(!isOpen||!list)return;
+ const key=view.options[active]?.match?.item?.key,top=list.scrollTop;
+ update(false,false);
+ if(key){const i=view.options.findIndex(o=>o.match?.item?.key===key);if(i>=0)setActive(i,false);}
+ list.scrollTop=top;
+}
+function update(resetActive,scroll=true){
  const q=input.value,t0=performance.now();
  const ctx=api.context(),items=q.trim().length>=2&&ctx.page==='sheet'?ensureIndex().concat(rowItems()):ensureIndex();// rows from 2 characters: one letter matches nearly every row
  view=searchAll(items,q,{recents,workspaceId:ctx.workspaceId,expanded,quick:QUICK,kindWeight:{page:40,action:20,sheet:30,row:-50}});
  perf.search=performance.now()-t0;lastQuery=q;
  if(resetActive)active=view.options.length?0:-1;else active=Math.min(active,view.options.length-1);
- paint();
+ paint(scroll);
 }
 
 function optionHTML(o,i){
@@ -92,7 +101,7 @@ function optionHTML(o,i){
  return `<div class="cmdk-option" role="option" id="cmdk-opt-${i}" data-index="${i}" aria-selected="${i===active}">${api.icon(item.icon||'sheet',16)}<span class="cmdk-label">${highlight(item.label,indices,esc)}</span>${item.detail?`<span class="cmdk-detail">${esc(item.detail)}</span>`:''}</div>`;
 }
 
-function paint(){
+function paint(scroll=true){
  const esc=api.esc;let i=0,html='';
  for(const g of view.groups){
   const head=`cmdk-group-${g.kind}`;
@@ -102,7 +111,7 @@ function paint(){
  }
  list.innerHTML=html||`<div class="cmdk-empty">${lastQuery.trim()?'No results for “'+esc(lastQuery.trim())+'”':'Type to search'}</div>`;
  const n=view.options.filter(o=>o.type==='item').length;statusEl.textContent=lastQuery.trim()?(n?n+' result'+(n===1?'':'s'):'No results'):'';
- setActive(active,true);
+ setActive(active,scroll);
 }
 
 function setActive(i,scroll=true){
