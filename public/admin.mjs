@@ -3,6 +3,7 @@
 // before showing the sidebar item. All data comes from the Part A/B endpoints in docs/USERS-AUDIT-CONTRACT.md.
 // This module repaints only its own root (#admin-root) and its own <dialog id="admin-dialog">.
 import {ROLES,ROLE_LABELS,ADMIN_TABS,normalizeTab,roleLabel,grantableRoles,canManageRole,explainAccess,accessRows,adminGuard,filterUsers,paginate,emptyAuditFilters,activeFilterCount,auditQuery,exportFilename,normalizeEntry,prettyJSON,clip,describeItem,initials,generatePassword,passwordProblem,validEmail,ENTITY_TYPES,groupedActions,actionLabel} from './admin-helpers.mjs';
+import {notifySummaryHtml} from './notify-settings.mjs';// v0.14 notify: read-only settings in Edit user
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ctx={getState:()=>null,render:()=>{},toast:m=>console.info(m),icon:()=>''};
@@ -57,7 +58,7 @@ let perm={mode:'user',userId:'',resource:'',status:'idle',shares:[],wsShares:[],
 const audit={filters:emptyAuditFilters(),offset:0,limit:50,status:'idle',entries:[],total:0,error:'',code:0,seq:0};
 let auditTimer=0;
 
-async function loadUsers(){users.status='loading';paint();try{const x=await api('GET','/api/admin/users');users.list=x.users||[];users.status='ready';users.error='';users.code=0;}catch(e){users.status='error';users.error=e.message;users.code=e.status||0;}paint();if(share.open)paintShare();}
+async function loadUsers(){users.status='loading';paint();try{const x=await api('GET','/api/admin/users');users.list=x.users||[];users.defaultDigestHour=Number.isInteger(x.defaultDigestHour)?x.defaultDigestHour:7;/* v0.14 notify */users.status='ready';users.error='';users.code=0;}catch(e){users.status='error';users.error=e.message;users.code=e.status||0;}paint();if(share.open)paintShare();}
 async function loadAudit(){const seq=++audit.seq;audit.status='loading';paint();try{const x=await api('GET','/api/audit?'+auditQuery(audit.filters,{limit:audit.limit,offset:audit.offset}));if(seq!==audit.seq)return;audit.entries=(x.entries||[]).map(normalizeEntry);audit.total=Number.isFinite(x.total)?x.total:audit.entries.length;audit.status='ready';audit.error='';audit.code=0;}catch(e){if(seq!==audit.seq)return;audit.status='error';audit.error=e.message;audit.code=e.status||0;}paint();}
 const parseResource=r=>{const i=String(r||'').indexOf(':');return i<0?{type:'',id:''}:{type:r.slice(0,i),id:r.slice(i+1)};};
 async function loadPerm(){
@@ -161,7 +162,7 @@ function createUserDialog(){
 }
 function editUserDialog(id){
  const u=users.list.find(x=>x.id===id);if(!u)return;const why=u.isAdmin?adminGuard({users:users.list,currentUserId:me()?.id,targetId:id,change:{isAdmin:false}}):'';
- openDialog({title:'Edit user',body:field('Full name','name',u.name,'text','required maxlength="80"')+field('Email','email',u.email,'email','required')+checkField('isAdmin','System admin','Can open Admin and every workspace and sheet.',u.isAdmin,why)+(u.provider&&u.provider!=='password'?`<p class="hint">Signs in with ${esc(u.provider)}.</p>`:''),
+ openDialog({title:'Edit user',body:field('Full name','name',u.name,'text','required maxlength="80"')+field('Email','email',u.email,'email','required')+checkField('isAdmin','System admin','Can open Admin and every workspace and sheet.',u.isAdmin,why)+(u.provider&&u.provider!=='password'?`<p class="hint">Signs in with ${esc(u.provider)}.</p>`:'')+notifySummaryHtml(u.notify||(st().people||[]).find(p=>p.id===id)?.notify,{defaultHour:users.defaultDigestHour??7,stored:!!u.notify})/* v0.14 notify */,
   onSubmit:async f=>{const change={},name=f.name.trim(),email=f.email.trim();if(!name)throw Error('Enter a name.');if(!validEmail(email))throw Error('Enter a valid email address.');if(name!==u.name)change.name=name;if(email!==u.email)change.email=email;const isAdmin=why?u.isAdmin:f.isAdmin==='on';if(isAdmin!==!!u.isAdmin)change.isAdmin=isAdmin;if(!Object.keys(change).length)return true;await updateUser(id,change,`Saved ${name}`);}});
 }
 function passwordDialog(id){

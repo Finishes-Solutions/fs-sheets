@@ -1,9 +1,10 @@
 // v0.13 auth: first-run setup, sign-in, the profile menu (change password, sign out) and the
 // current user for other client modules: currentUser() or window.sheetsUser ({id,email,name,isAdmin}).
+import {openNotificationSettings,loadAccountPeople} from './notify-settings.mjs';// v0.14 notify
 let me=null,ended=false;
 export const currentUser=()=>me;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function loadCss(){if(document.querySelector('link[data-auth-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='/auth.css?v=0.13.0';l.dataset.authCss='';document.head.appendChild(l);}
+function loadCss(){if(document.querySelector('link[data-auth-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='/auth.css?v=0.14.0';l.dataset.authCss='';document.head.appendChild(l);}
 async function post(url,body){
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
  let x={};try{x=await r.json();}catch{}
@@ -48,7 +49,7 @@ function showAuth(mode,note=''){
 // resolves: the page reloads once the person is signed in. Resolves null if the server can't be reached.
 export async function ensureSignedIn(){
  let info;try{const r=await fetch('/api/auth/me',{cache:'no-store'});if(!r.ok&&r.status!==401)return null;info=await r.json();}catch{return null;}
- if(info?.user){me=info.user;window.sheetsUser=me;return me;}
+ if(info?.user){me=info.user;window.sheetsUser=me;loadAccountPeople();/* v0.14 notify */return me;}
  showAuth(info?.needsSetup?'setup':'login');
  return new Promise(()=>{});
 }
@@ -62,11 +63,11 @@ const onKey=e=>{if(e.key==='Escape')closeMenu();};
 export function openProfileMenu(anchor){
  if(!me)return;if(menu)return closeMenu();loadCss();
  menu=document.createElement('div');menu.className='auth-menu';menu.setAttribute('role','menu');
- menu.innerHTML=`<div class="auth-menu-who"><b>${esc(me.name)}</b><small>${esc(me.email)}${me.isAdmin?' · Admin':''}</small></div><button type="button" role="menuitem" data-auth="password">Change password</button><button type="button" role="menuitem" data-auth="signout">Sign out</button>`;
+ menu.innerHTML=`<div class="auth-menu-who"><b>${esc(me.name)}</b><small>${esc(me.email)}${me.isAdmin?' · Admin':''}</small></div><button type="button" role="menuitem" data-auth="notifications">Notification settings</button><button type="button" role="menuitem" data-auth="password">Change password</button><button type="button" role="menuitem" data-auth="signout">Sign out</button>`;
  document.body.appendChild(menu);
  const r=anchor?.getBoundingClientRect?.()||{left:16,top:innerHeight-16,bottom:innerHeight-16},w=menu.offsetWidth,h=menu.offsetHeight;
  menu.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';let top=r.top-h-6;if(top<8)top=Math.min(r.bottom+6,innerHeight-h-8);menu.style.top=top+'px';
- menu.addEventListener('click',e=>{const a=e.target.closest('[data-auth]')?.dataset.auth;if(!a)return;closeMenu();if(a==='password')changePassword();if(a==='signout')signOut();});
+ menu.addEventListener('click',e=>{const a=e.target.closest('[data-auth]')?.dataset.auth;if(!a)return;closeMenu();if(a==='notifications')openNotificationSettings();if(a==='password')changePassword();if(a==='signout')signOut();});
  setTimeout(()=>{document.addEventListener('mousedown',outside,true);document.addEventListener('keydown',onKey,true);},0);
  menu.querySelector('button')?.focus();
 }
