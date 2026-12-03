@@ -3,6 +3,7 @@
 // in node:test without a DOM.
 import {columnTypes,systemTypes} from '../lib/columns.mjs';
 import {DATA_TYPES,dataGlyphs,dataTypeHints,dataSections,dataColumnFields} from '../lib/columns-data.mjs';// v0.14 columns-data
+import {fieldGlyphs,fieldHints,fieldSections,fieldColumnProps} from '../lib/columns-field.mjs';// v0.14 columns-field
 
 export const typeGroups=[
  ['Common',['text','number','currency','percent','date','checkbox','select','contact']],
@@ -10,10 +11,12 @@ export const typeGroups=[
  ['People & time',['people','datetime','duration','timeline','week','worldClock','timeTracking']],
  ['Links & relationships',['link','email','phone','location','connected','mirror','dependency','button','vote']],
  ['Automatic & calculated',['formula','autoNumber','itemId','createdAt','createdBy','updatedAt','updatedBy','files','latestComment','progress']]
+ ,['Field capture',['image','signature','time','hours','barcode']] // v0.14 columns-field
 ];
 
 const glyphs={text:'T',longText:'¶',number:'#',currency:'$',percent:'%',date:'▦',datetime:'◷',checkbox:'☑',select:'▾',multiselect:'☰',contact:'@',people:'@',symbol:'★',itemId:'ID',autoNumber:'№',timeline:'↔',connected:'⇄',link:'↗',location:'⌖',email:'✉',phone:'☏',rating:'★',tags:'#',duration:'⧗',createdAt:'◷',createdBy:'@',updatedAt:'◷',updatedBy:'@',formula:'ƒ',files:'⎘',latestComment:'❝',mirror:'⇋',dependency:'⤳',timeTracking:'⏱',worldClock:'◴',country:'⚑',color:'◐',vote:'↑',button:'▭',week:'W',progress:'▰'};
 Object.assign(glyphs,dataGlyphs);typeGroups.push(['Data & approvals',DATA_TYPES]);// v0.14 columns-data
+Object.assign(glyphs,fieldGlyphs);// v0.14 columns-field
 export function typeGlyph(c){if(c?.numericFormat==='currency')return '$';if(c?.numericFormat==='percent')return '%';if(c?.numericFormat==='number')return '#';return glyphs[c?.type]||'T';}
 export function typeLabel(c){const label=columnTypes.find(([t])=>t===c?.type)?.[1]||'Text / number';return c?.numericFormat?label+' · '+c.numericFormat+' format':label;}
 
@@ -22,6 +25,7 @@ export const typeHints={
 };
 
 Object.assign(typeHints,dataTypeHints);// v0.14 columns-data
+Object.assign(typeHints,fieldHints);// v0.14 columns-field
 // Which optional sections of the editor apply to a type.
 export function typeSections(type){
  const s=new Set();
@@ -32,6 +36,7 @@ export function typeSections(type){
  if(type==='mirror')s.add('mirror');
  if(type==='progress')s.add('progress');
  for(const k of dataSections(type))s.add(k);// v0.14 columns-data
+ for(const k of fieldSections(type))s.add(k);// v0.14 columns-field
  return s;
 }
 
@@ -64,6 +69,7 @@ export function buildColumn(f,columns,existing,makeId){
   connectionColumnId:f.connectionColumnId??existing?.connectionColumnId??'',mirrorColumn:f.mirrorColumn??existing?.mirrorColumn??'',mirrorAggregate:f.mirrorAggregate||existing?.mirrorAggregate||'join',
   progressColumnIds:checkboxes.filter(x=>f['progress-'+x.id]).map(x=>x.id)};
  if(DATA_TYPES.includes(type))Object.assign(c,dataColumnFields(type,f,existing||{}));// v0.14 columns-data
+ Object.assign(c,fieldColumnProps(type,f,existing));// v0.14 columns-field
  if(type==='mirror'&&(!c.connectionColumnId||!c.mirrorColumn))throw Error('Choose a connected column and mirrored field');
  if(type==='progress'&&!c.progressColumnIds.length)throw Error('Choose at least one checkbox to track progress');
  if(systemTypes.includes(type)&&c.formula)throw Error('Automatic columns cannot have formulas.');

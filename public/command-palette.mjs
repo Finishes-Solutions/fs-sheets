@@ -2,6 +2,7 @@
 // builds the index from the client state, renders the listbox and hands navigation back to app.js.
 import {searchAll,pushRecent,loadRecents,saveRecents,highlight,moveActive,prepareItem} from '/lib/search.mjs';
 import {buildPath,pageSlugs} from '/lib/routes.mjs';
+import {fieldSearchItems} from '/lib/columns-field.mjs';// v0.14 columns-field
 
 let api=null,root=null,input=null,list=null,statusEl=null,isOpen=false,lastFocus=null;
 let index=null,indexKey='',rowIndex=null,rowKey='',view={options:[]},active=0,expanded=new Set(),recents=[],lastQuery='';
@@ -35,6 +36,7 @@ export function buildIndex(state,ctx){
  for(const r of state.reports||[])add({key:'report:'+r.id,kind:'report',label:r.name,icon:'reports',detail:'Report · '+wsName(state,r.workspaceId),workspaceId:r.workspaceId,loc:{page:'reports',reportId:r.id,workspaceId:r.workspaceId},url:buildPath({page:'reports',reportId:r.id})});
  for(const d of state.dashboards||[])add({key:'dashboard:'+d.id,kind:'dashboard',label:d.name,icon:'dashboards',detail:'Dashboard · '+wsName(state,d.workspaceId),workspaceId:d.workspaceId,loc:{page:'dashboards',dashboardId:d.id,workspaceId:d.workspaceId},url:buildPath({page:'dashboards',dashboardId:d.id})});
  for(const [k,[noun,ic]] of Object.entries(PLANNING))for(const x of state[k]||[])add({key:k+':'+x.id,kind:k,label:x.name||'Untitled',icon:ic,detail:noun+' · '+wsName(state,x.workspaceId),workspaceId:x.workspaceId,loc:{page:k,planningSelection:x.id,workspaceId:x.workspaceId},url:buildPath({page:k,planningSelection:x.id})});
+ for(const x of fieldSearchItems(state))add(x);// v0.14 columns-field: rows by barcode
  for(const p of state.people||[])add({key:'person:'+p.id,kind:'person',label:p.name||p.email||'Person',icon:'user',keywords:p.email||'',detail:p.email||'Person',...(isAdmin()?{path:'/admin/users'}:{action:'team-people'})});
  return items;
 }
@@ -133,6 +135,7 @@ function choose(i,newTab){
  }
  close(false);
  if(item.kind==='row')return api.goToRow(item.rowNumber);
+ if(item.kind==='code'){api.navigate(item.loc);return api.run('field-open-row',item.code);}// v0.14 columns-field
  if(item.kind==='form'){api.navigate(item.loc);return api.run('edit-form',item.form);}
  if(item.path)return api.navigatePath(item.path);
  if(item.loc){api.navigate(item.loc);if(item.then)api.run(item.then);return;}
