@@ -34,3 +34,55 @@
   }catch(e2){show(e2.message);}finally{btn.disabled=false;btn.textContent='Submit';}});
  document.getElementById('again')?.addEventListener('click',()=>{form.reset();files=[];paint();refresh();form.hidden=false;document.getElementById('form-done').hidden=true;});
 })();
+// v0.16 Q: sections as pages on phones, and invalid required answers marked at the field (VIEW-26).
+// Self-contained (reads only the page's markup and #form-config) so the submission code above can change freely.
+(()=>{
+ const form=document.getElementById('public-form');if(!form)return;
+ let cfg={fields:[]};try{cfg=JSON.parse(document.getElementById('form-config').textContent);}catch{}
+ const req=new Set((cfg.fields||[]).filter(f=>f.required).map(f=>f.id));
+ const boxOf=id=>form.querySelector(`.q[data-q="${CSS.escape(id)}"]`);
+ const value=box=>{const multi=box.querySelector('[data-multi]');if(multi)return multi.querySelectorAll('input:checked').length?'x':'';const el=box.querySelector('input,select,textarea');if(!el)return '';return el.type==='checkbox'?(el.checked?'x':''):el.value.trim();};
+ const missingIn=boxes=>boxes.filter(b=>!b.hidden&&req.has(b.dataset.q)&&!value(b));
+ const label=b=>(b.querySelector('label')?.textContent||'').replace('*','').trim();
+ let pages=[],at=0;const pageOf=el=>Math.max(0,pages.findIndex(p=>p.includes(el)));
+ function clearMark(b){b.classList.remove('is-invalid');b.querySelector('.q-error')?.remove();b.querySelectorAll('[aria-invalid]').forEach(el=>{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');});}
+ function mark(list){
+  form.querySelectorAll('.q.is-invalid').forEach(clearMark);
+  for(const b of list){b.classList.add('is-invalid');const id='err-'+b.dataset.q,msg=document.createElement('p');msg.className='q-error';msg.id=id;msg.textContent=`Answer “${label(b)}” to continue.`;b.append(msg);
+   b.querySelectorAll('input,select,textarea').forEach(el=>{el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',id);});}
+ }
+ form.addEventListener('input',e=>{const b=e.target.closest?.('.q.is-invalid');if(b&&value(b))clearMark(b);});
+ form.addEventListener('change',e=>{const b=e.target.closest?.('.q.is-invalid');if(b&&value(b))clearMark(b);});
+ // After the submit handler above has shown its summary: mark each field and turn the summary into links.
+ form.addEventListener('submit',()=>{const list=missingIn([...form.querySelectorAll('.q')]);mark(list);if(!list.length)return;
+  const err=document.getElementById('form-error');if(err){err.hidden=false;err.textContent=list.length===1?'1 question needs an answer: ':`${list.length} questions need an answer: `;
+   list.forEach((b,i)=>{const a=document.createElement('a');a.href='#q-'+b.dataset.q;a.textContent=label(b);a.onclick=ev=>{ev.preventDefault();show(pageOf(b));b.querySelector('input,select,textarea')?.focus();};if(i)err.append(', ');err.append(a);});}
+  show(pageOf(list[0]));list[0].scrollIntoView({block:'center'});list[0].querySelector('input,select,textarea')?.focus({preventScroll:true});});
+
+ // ---- Pages: on a phone, each section starts a new page (Back / Next, step n of N).
+ const parts=[...form.children].filter(el=>el.matches('.q,.form-section'));
+ if(!parts.some(el=>el.matches('.form-section')))return;
+ const submit=form.querySelector('button[type=submit]'),mq=matchMedia('(max-width: 640px)');
+ const nav=document.createElement('div');nav.className='form-pager';nav.innerHTML='<button type="button" class="pager-back">Back</button><span class="pager-step" aria-live="polite"></span><button type="button" class="pager-next">Next</button>';
+ submit.before(nav);
+ const back=nav.querySelector('.pager-back'),next=nav.querySelector('.pager-next'),step=nav.querySelector('.pager-step');
+ const visible=p=>p.some(el=>el.matches('.q')&&!el.hidden);
+ function show(i){if(!pages.length)return;at=Math.max(0,Math.min(i,pages.length-1));
+  pages.forEach((p,k)=>p.forEach(el=>el.classList.toggle('page-off',k!==at)));
+  const live=pages.map((p,k)=>k).filter(k=>visible(pages[k])),n=live.indexOf(at),last=at>=Math.max(...live,0);
+  step.textContent=`Step ${Math.max(1,n+1)} of ${Math.max(1,live.length)}`;back.hidden=at<=(live[0]??0);next.hidden=last;submit.classList.toggle('page-off',!last);
+  form.querySelector('#q-__files')?.closest('.q')?.classList.toggle('page-off',!last);}
+ function layout(){
+  parts.forEach(el=>el.classList.remove('page-off'));submit.classList.remove('page-off');
+  if(!mq.matches){pages=[];nav.hidden=true;form.classList.remove('is-paged');form.querySelector('#q-__files')?.closest('.q')?.classList.remove('page-off');return;}
+  pages=[[]];for(const el of parts){if(el.matches('.form-section')&&pages.at(-1).some(x=>x.matches('.q')))pages.push([]);pages.at(-1).push(el);}
+  pages=pages.filter(p=>p.some(x=>x.matches('.q')));nav.hidden=pages.length<2;form.classList.toggle('is-paged',pages.length>1);if(pages.length<2){pages=[];return;}show(0);
+ }
+ const move=dir=>{let i=at+dir;while(i>=0&&i<pages.length&&!visible(pages[i]))i+=dir;if(i<0||i>=pages.length)return;show(i);form.scrollIntoView({block:'start'});const first=pages[at].find(el=>el.matches('.q')&&!el.hidden);first?.querySelector('input,select,textarea')?.focus({preventScroll:true});};
+ next.addEventListener('click',()=>{const list=missingIn(pages[at].filter(el=>el.matches('.q')));mark(list);if(list.length){list[0].querySelector('input,select,textarea')?.focus();return;}move(1);});
+ back.addEventListener('click',()=>move(-1));
+ form.addEventListener('focusin',e=>{if(pages.length&&e.target.closest?.('.page-off')){const b=e.target.closest('.q,.form-section');if(b)show(pageOf(b));}});
+ form.addEventListener('change',()=>{if(pages.length)show(at);});
+ mq.addEventListener?.('change',layout);layout();
+ document.getElementById('again')?.addEventListener('click',()=>{form.querySelectorAll('.q.is-invalid').forEach(clearMark);layout();});
+})();

@@ -16,3 +16,18 @@ button[type=submit],#again{width:100%;height:48px;border:0;border-radius:10px;ba
 button[type=submit]:disabled{opacity:.6}.error{background:#fff;border:1px solid var(--ink);border-left-width:4px;border-radius:8px;padding:10px 12px;font-size:14px}
 .done{text-align:center}.done p{color:var(--muted)}
 @media(max-width:480px){form,.done{padding:20px;border-radius:12px}h1{font-size:21px}}
+/* v0.16 Q: branding, sections, closed forms, invalid answers (VIEW-26), phone pages */
+.form-cover{margin:-28px -28px 22px;border-radius:13px 13px 0 0;overflow:hidden;background:#eee;aspect-ratio:4/1;max-height:200px}
+.form-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.form-logo{display:block;max-height:48px;max-width:180px;object-fit:contain;margin:0 0 14px}
+.form-section{margin:26px 0 16px;padding-top:20px;border-top:1px solid var(--line)}.form-section h2{margin:0;font-size:18px;line-height:1.3}.form-section p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.form-closed{text-align:left;overflow:hidden}.form-closed .form-cover{margin:-28px -28px 22px}.closed-note{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:8px;color:var(--ink)!important;background:#fafafa}
+.q.is-invalid input[type=text],.q.is-invalid input[type=email],.q.is-invalid input[type=date],.q.is-invalid input[type=datetime-local],.q.is-invalid select,.q.is-invalid textarea{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e;background:#fffafa}
+.q.is-invalid .multi,.q.is-invalid>.check{outline:1px solid #b3261e;outline-offset:4px;border-radius:6px}
+.q-error{margin:6px 0 0;color:#b3261e;font-size:13px;font-weight:600}
+.error a{color:inherit;font-weight:600}
+.page-off{display:none!important}
+.form-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 4px}.form-pager[hidden]{display:none}
+.form-pager button{min-height:44px;padding:0 20px;border-radius:10px;border:1px solid #d6d6da;background:#fff;font:600 15px inherit;font-family:inherit;color:var(--ink)}.form-pager .pager-next{background:var(--ink);color:#fff;border-color:var(--ink);margin-left:auto}
+.form-pager button[hidden]{display:none}.pager-step{color:var(--muted);font-size:13px}
+@media(max-width:480px){.form-cover{margin:-20px -20px 18px;border-radius:11px 11px 0 0}.form-closed .form-cover{margin:-20px -20px 18px}}
