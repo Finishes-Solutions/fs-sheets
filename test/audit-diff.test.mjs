@@ -115,3 +115,17 @@ test('performance: one edited cell in a 10k-row sheet (copy-on-write rows) diffs
  const t=performance.now();const es=auditDiff(a,b);const ms=performance.now()-t;
  assert.deepEqual(actions(es),['cell.update']);assert.ok(ms<100,'took '+ms.toFixed(1)+' ms');
 });
+
+test('a large paste is one cell.bulk_update entry that keeps every cell; small edits stay per cell',()=>{
+ const paste=n=>run(b=>{const s=b.sheets[0];for(let i=0;i<n;i++)s.rows.push({id:'p'+i,parentId:null,cells:{c1:'Item '+i},comments:[],attachments:[]});}).length;
+ const a=base();for(let i=0;i<500;i++)a.sheets[0].rows.push({id:'p'+i,parentId:null,cells:{c1:'Item '+i,c2:'Open'},comments:[],attachments:[]});
+ const b=structuredClone(a);b.sheets[0].rows.forEach(r=>{if(r.id.startsWith('p')){r.cells.c2='Done';r.cells.c3=5;}});
+ const es=auditDiff(a,b);
+ assert.deepEqual(actions(es),['cell.bulk_update']);
+ const [e]=es;assert.equal(e.entityType,'sheet');assert.equal(e.sheetId,'s1');assert.equal(e.details.count,1000);assert.equal(e.details.rows,500);
+ assert.deepEqual(e.details.columns,['Status','Cost']);assert.equal(e.summary,'Changed 1,000 cells in 500 rows (Status, Cost)');
+ assert.deepEqual(e.details.changes[0],{rowId:'p0',row:'Item 0',columnId:'c2',column:'Status',before:'Open',after:'Done'});
+ assert.match(e.after,/^Item 0 · Status: Done/);
+ const few=run(b=>{for(const r of b.sheets[0].rows)r.cells.c2='Done';});assert.deepEqual(actions(few),['cell.update','cell.update','cell.update']);
+ assert.ok(paste(3)>0);
+});
