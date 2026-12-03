@@ -4,6 +4,7 @@
 // This module repaints only its own root (#admin-root) and its own <dialog id="admin-dialog">.
 import {ROLES,ROLE_LABELS,ADMIN_TABS,normalizeTab,roleLabel,grantableRoles,canManageRole,explainAccess,accessRows,adminGuard,filterUsers,paginate,emptyAuditFilters,activeFilterCount,auditQuery,exportFilename,normalizeEntry,prettyJSON,clip,describeItem,initials,generatePassword,passwordProblem,validEmail,ENTITY_TYPES,groupedActions,actionLabel} from './admin-helpers.mjs';
 
+import {initAdminAccess,groupsTab,groupsHeaderActions,matrixView,matrixHeaderActions,shareGroupsSection,resetShareGroups} from './admin-access.mjs';// v0.14 access: Groups tab, everyone's access, group shares
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ctx={getState:()=>null,render:()=>{},toast:m=>console.info(m),icon:()=>''};
 const ic=(n,s=16)=>ctx.icon(n,s);
@@ -43,7 +44,7 @@ function runProbe(){
 }
 const currentPage=()=>location.pathname.split('/')[1]==='admin'?'admin':'';
 
-export function initAdmin(c){ctx={...ctx,...c};runProbe();}
+export function initAdmin(c){ctx={...ctx,...c};runProbe();initAdminAccess({api,openDialog,paint,paintShare:()=>paintShare(),reloadShare:()=>loadShare(),users:()=>users,share:()=>share,isSysAdmin,toast:m=>ctx.toast(m),ic,stateBox,st});/* v0.14 access */}
 
 // ---- Routing: /admin/users, /admin/permissions, /admin/audit
 let tab='users';
@@ -108,11 +109,12 @@ function stateBox(s,what,retry){
 const forbiddenBox=()=>`<div class="admin-state is-forbidden" role="alert">${ic('user',22)}<b>Admins only</b><span>Ask a system admin if you need access to users, permissions or the audit log.</span></div>`;
 
 // ---- Page
-const TAB_LABELS={users:'Users',permissions:'Permissions',audit:'Audit log'},TAB_ICONS={users:'user',permissions:'admin',audit:'activity'};
+const TAB_LABELS={users:'Users',groups:'Groups'/* v0.14 access */,permissions:'Permissions',audit:'Audit log'},TAB_ICONS={users:'user',groups:'user'/* v0.14 access */,permissions:'admin',audit:'activity'};
 export function adminPage(){ensureLoaded();return `<div id="admin-root" class="admin-page">${body()}</div>`;}
 function headerActions(){
  if(!adminNavVisible())return '';
  if(tab==='users')return btn(ic('plus',15)+' New user','user-create','','primary');
+ if(tab==='groups')return groupsHeaderActions();if(tab==='permissions'&&perm.mode==='matrix')return matrixHeaderActions();// v0.14 access
  if(tab==='audit')return btn(ic('download',15)+' Export CSV','audit-export','data-format="csv"')+btn(ic('download',15)+' Export JSON','audit-export','data-format="json"');
  return '';
 }
@@ -122,7 +124,7 @@ function body(){
  const count=t=>t==='users'&&users.status==='ready'?`<span class="admin-tab-count">${users.list.length}</span>`:'';
  const tabs=`<nav class="view-tabs admin-tabs" role="tablist" aria-label="Admin sections">${ADMIN_TABS.map(t=>`<button type="button" role="tab" id="admin-tab-${t}" aria-selected="${t===tab}" aria-controls="admin-panel" tabindex="${t===tab?0:-1}" class="${t===tab?'selected':''}" data-admin-action="tab" data-tab="${t}">${ic(TAB_ICONS[t],15)}${TAB_LABELS[t]}${count(t)}</button>`).join('')}</nav>`;
  const banner=mockMode()?`<div class="admin-mock-banner" role="note"><b>Mock data</b> · Nothing here is saved. Open <code>?mock=off</code> to use the real API.</div>`:'';
- const panel=tab==='users'?usersTab():tab==='permissions'?permissionsTab():auditTab();
+ const panel=tab==='users'?usersTab():tab==='groups'?groupsTab()/* v0.14 access */:tab==='permissions'?permissionsTab():auditTab();
  return head+tabs+banner+`<div id="admin-panel" class="admin-body" role="tabpanel" aria-labelledby="admin-tab-${tab}">${panel}</div>`;
 }
 const focusKeyOf=a=>a?.id?{id:a.id,start:(()=>{try{return a.selectionStart;}catch{return null;}})(),end:(()=>{try{return a.selectionEnd;}catch{return null;}})()}:a?.dataset?.adminAction?{action:a.dataset.adminAction,key:a.dataset.key||a.dataset.id||a.dataset.tab||''}:null;
@@ -173,7 +175,8 @@ function confirmDialog({title,text,submit,onConfirm}){openDialog({title,submit,b
 // ---- Permissions tab
 function permissionsTab(){
  if(users.status!=='ready')return stateBox(users,'people','users-retry');
- const modes=`<div class="admin-seg admin-perm-modes" role="group" aria-label="View permissions">${btn(ic('user',15)+' By user','perm-mode','data-key="user" aria-pressed="'+(perm.mode==='user')+'"',perm.mode==='user'?'is-on':'')}${btn(ic('folder',15)+' By workspace or sheet','perm-mode','data-key="resource" aria-pressed="'+(perm.mode==='resource')+'"',perm.mode==='resource'?'is-on':'')}</div>`;
+ const modes=`<div class="admin-seg admin-perm-modes" role="group" aria-label="View permissions">${btn(ic('user',15)+' By user','perm-mode','data-key="user" aria-pressed="'+(perm.mode==='user')+'"',perm.mode==='user'?'is-on':'')}${btn(ic('folder',15)+' By workspace or sheet','perm-mode','data-key="resource" aria-pressed="'+(perm.mode==='resource')+'"',perm.mode==='resource'?'is-on':'')}${btn(ic('columns',15)+' Everyone’s access','perm-mode','data-key="matrix" aria-pressed="'+(perm.mode==='matrix')+'"',perm.mode==='matrix'?'is-on':'')/* v0.14 access */}</div>`;
+ if(perm.mode==='matrix')return modes+matrixView();// v0.14 access
  const q=perm.listQuery.trim().toLowerCase(),search=`<label class="admin-search">${ic('search',15)}<input id="admin-perm-search" type="search" aria-label="${perm.mode==='user'?'Find a person':'Find a workspace or sheet'}" placeholder="${perm.mode==='user'?'Find a person':'Find a workspace or sheet'}" value="${esc(perm.listQuery)}" data-admin-input="perm-query" autocomplete="off"></label>`;
  let list;
  if(perm.mode==='user'){const people=filterUsers(users.list,q,'all');list=people.map(u=>`<button type="button" class="admin-pick ${u.id===perm.userId?'is-on':''} ${u.active===false?'is-inactive':''}" data-admin-action="perm-user" data-id="${esc(u.id)}" aria-pressed="${u.id===perm.userId}">${avatar(u.name)}<span><b>${esc(u.name)}</b><small>${esc(u.email)}${u.isAdmin?' · Admin':''}${u.active===false?' · Deactivated':''}</small></span></button>`).join('')||'<p class="admin-muted">No matches.</p>';}
@@ -253,10 +256,10 @@ export function openShareDialog(type,id){
  if(!['workspace','sheet'].includes(type)||!id)return;
  const r=resourceLabel(type,id);share={open:true,type,id,status:'loading',shares:[],myRole:null,inherited:null,error:'',code:0};
  openDialog({title:`Share “${r.name}”`,cls:'admin-share-dialog',submit:'Done',cancel:'',body:'<div id="admin-share-body"></div>',onSubmit:()=>true,onClose:()=>{share.open=false;}});
- paintShare();loadShare();if(isSysAdmin()&&users.status==='idle')loadUsers();
+ paintShare();loadShare();if(isSysAdmin()&&users.status==='idle')loadUsers();resetShareGroups();/* v0.14 access */
 }
 async function loadShare(){
- const {type,id}=share;try{const x=await api('GET',`/api/shares/${type}/${encodeURIComponent(id)}`);if(share.type!==type||share.id!==id)return;share.shares=x.shares||[];share.myRole=x.myRole||null;share.status='ready';
+ const {type,id}=share;try{const x=await api('GET',`/api/shares/${type}/${encodeURIComponent(id)}`);if(share.type!==type||share.id!==id)return;share.shares=x.shares||[];share.myRole=x.myRole||null;share.groupShares=x.groupShares||[];share.requests=x.requests||[];/* v0.14 access */share.status='ready';
   if(type==='sheet'){const ws=sheetById(id)?.workspaceId;share.inherited=ws?await api('GET',`/api/shares/workspace/${encodeURIComponent(ws)}`).then(y=>y.shares||[]).catch(()=>null):null;}
  }catch(e){share.status='error';share.error=e.message;share.code=e.status||0;}
  paintShare();
@@ -281,7 +284,7 @@ function shareBody(){
  const inheritedNote=share.type==='sheet'?(share.inherited===null?'<p class="admin-note">Workspace members may also have access through the workspace.</p>':`<p class="admin-note">Someone’s role on a sheet is the higher of their workspace role and their sheet role.</p>`):'<p class="admin-note">Workspace roles apply to every sheet in the workspace.</p>';
  const legend=`<details class="admin-legend"><summary>What can each role do?</summary><ul><li><b>Viewer</b> can open and read.</li><li><b>Commenter</b> can also comment.</li><li><b>Editor</b> can change rows, cells and columns.</li><li><b>Admin</b> can also manage sharing and settings.</li><li><b>Owner</b> has full control, including deleting.</li></ul></details>`;
  const wsLink=share.type==='sheet'&&manage&&sheetById(share.id)?btn(ic('folder',14)+' Workspace sharing','share-open-workspace','','admin-small'):'';
- return add+`<h3 class="admin-h3">People with access <span>${rows.length}</span>${wsLink}</h3>`+(list?`<ul class="admin-share-list">${list}</ul>`:'<p class="admin-muted">Only system admins can open this right now.</p>')+inheritedNote+legend;
+ return add+`<h3 class="admin-h3">People with access <span>${rows.length}</span>${wsLink}</h3>`+(list?`<ul class="admin-share-list">${list}</ul>`:'<p class="admin-muted">Only system admins can open this right now.</p>')+shareGroupsSection()/* v0.14 access */+inheritedNote+legend;
 }
 
 // ---- Dialog (own element so it never collides with app.js's #dialog handlers)
@@ -317,7 +320,7 @@ const handlers={
  'users-status':el=>{userStatus=el.dataset.key;userOffset=0;paint();},
  'users-clear':()=>{userQuery='';userStatus='all';userOffset=0;paint();document.getElementById('admin-user-search')?.focus();},
  'users-page':el=>{userOffset+=Number(el.dataset.dir)*USER_PAGE;paint();document.querySelector('.admin-users')?.scrollIntoView({block:'nearest'});},
- 'perm-mode':el=>{if(perm.mode===el.dataset.key)return;perm={...perm,mode:el.dataset.key,status:'idle',shares:[],wsShares:[],listQuery:''};if(perm.mode==='user'?perm.userId:perm.resource)loadPerm();else paint();},
+ 'perm-mode':el=>{if(perm.mode===el.dataset.key)return;perm={...perm,mode:el.dataset.key,status:'idle',shares:[],wsShares:[],listQuery:''};if(perm.mode!=='matrix'/* v0.14 access */&&(perm.mode==='user'?perm.userId:perm.resource))loadPerm();else paint();},
  'perm-user':el=>{perm={...perm,userId:el.dataset.id};loadPerm();},
  'perm-resource':el=>{perm={...perm,mode:'resource',resource:el.dataset.id};loadPerm();},
  'perm-remove':async el=>{const {type,id}=parseResource(el.dataset.key);await setShare(type,id,el.dataset.user,null);ctx.toast('Access removed');await loadPerm();},

@@ -1,7 +1,7 @@
 // v0.13 admin: pure helpers for the Admin area (public/admin.mjs). No DOM, so node --test can import them.
 export const ROLES=['viewer','commenter','editor','admin','owner'];
 export const ROLE_LABELS={viewer:'Viewer',commenter:'Commenter',editor:'Editor',admin:'Admin',owner:'Owner'};
-export const ADMIN_TABS=['users','permissions','audit'];
+export const ADMIN_TABS=['users','groups'/* v0.14 access */,'permissions','audit'];
 export const normalizeTab=t=>ADMIN_TABS.includes(t)?t:'users';
 export const roleRank=r=>ROLES.indexOf(r);
 export const roleLabel=r=>ROLE_LABELS[r]||'No access';
@@ -103,6 +103,7 @@ export const validEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e||'').trim(
 
 // Filter choices for the audit log (contract Part B action names), grouped by entity.
 export const AUDIT_ACTIONS=['auth.login','auth.login_failed','auth.logout','user.create','user.update','share.set','share.remove','workspace.create','workspace.rename','workspace.delete','sheet.create','sheet.rename','sheet.delete','row.add','row.delete','row.move','cell.update','cell.bulk_update','column.add','column.update','column.delete','comment.add','attachment.add','report.create','report.update','report.delete','dashboard.create','dashboard.update','dashboard.delete','form.create','form.update','form.delete','automation.create','automation.update','automation.delete','history.undo','history.redo'];
+AUDIT_ACTIONS.push('group.create','group.update','group.delete','group.member_add','group.member_remove','access.request','access.approve','access.decline','share.cleanup');// v0.14 access
 export const ENTITY_TYPES=[...new Set(AUDIT_ACTIONS.map(a=>a.split('.')[0]))];
 export function groupedActions(actions=AUDIT_ACTIONS){const g=new Map();for(const a of actions){const k=a.split('.')[0];if(!g.has(k))g.set(k,[]);g.get(k).push(a);}return [...g];}
 export const actionLabel=a=>{const [e,v='']=String(a||'').split('.');return e?(e[0].toUpperCase()+e.slice(1))+(v?' '+v.replace(/_/g,' '):''):'—';};

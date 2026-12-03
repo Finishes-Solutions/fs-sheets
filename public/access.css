@@ -1,0 +1,58 @@
+/* v0.14 access: view-only sheets, the no-access page, access requests, groups and the access overview. Monochrome. */
+body.access-view-only .add-row-bottom,body.access-view-only #app main [data-action="add-row"],body.access-view-only .add-column-button,body.access-view-only .column-menu-trigger,body.access-view-only .column-resizer,body.access-view-only [data-action="formula-editor"],body.access-view-only .command-format{display:none!important}
+body.access-viewer label:has(#comment-composer),body.access-viewer #mention-picker{display:none!important}
+body.access-no-delete [data-action="delete-sheet"]{display:none!important}
+.access-badge{display:inline-flex;align-items:center;vertical-align:middle;font-size:11px;font-weight:550;letter-spacing:.1px;padding:3px 9px;border-radius:999px;background:#f2f2f2;color:#555;border:1px solid #e3e3e3;white-space:nowrap}
+.formula-value.access-ro{color:inherit}
+.access-wall{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;background:#fafafaf2;padding:24px}
+.access-wall-card{width:min(440px,100%);background:#fff;border:1px solid #e6e6e6;border-radius:16px;padding:30px 30px 24px;box-shadow:0 12px 40px #0000000f}
+.access-wall-icon{width:48px;height:48px;border-radius:12px;background:#f3f3f3;border:1px solid #e6e6e6;display:flex;align-items:center;justify-content:center;color:#333;margin-bottom:16px}
+.access-wall h1{font-size:20px;font-weight:650;letter-spacing:-.3px;margin:0 0 8px;color:#171717}
+.access-wall-lead{color:#666;font-size:13px;line-height:1.5;margin:0 0 18px}
+.access-wall-form{display:grid;gap:12px}
+.access-wall-form label{display:grid;gap:6px;font-size:12px;font-weight:550;color:#444}
+.access-wall-form label span{color:#999;font-weight:400}
+.access-wall-form select,.access-wall-form textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px}
+.access-wall-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.access-wall-error{color:#b42318;font-size:12px;margin:0;min-height:0}
+.access-wall-error:empty{display:none}
+.access-dialog{border:1px solid #e3e3e3;border-radius:14px;padding:0;width:min(460px,92vw)}
+.access-dialog .modal-body{padding:4px 22px 8px;font-size:13px;line-height:1.5}
+.access-dialog .modal-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px 8px}
+.access-dialog .modal-head h2{font-size:16px;margin:0}
+.access-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px 18px}
+.access-muted{color:#8a8a8a;font-size:12px}
+.access-quote{margin:8px 0;padding:8px 12px;border-left:3px solid #d6d6d6;background:#fafafa;color:#444;border-radius:0 6px 6px 0;white-space:pre-wrap}
+/* Admin: groups */
+.access-groups-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.access-group-card{border:1px solid #e8e8e8;border-radius:12px;padding:14px 16px;background:#fff;display:grid;gap:8px}
+.access-group-card h3{margin:0;font-size:14px;display:flex;align-items:center;gap:8px}
+.access-group-card p{margin:0;color:#777;font-size:12px}
+.access-group-members{display:flex;flex-wrap:wrap;gap:4px}
+.access-group-actions{display:flex;gap:6px;flex-wrap:wrap}
+.access-member-list{max-height:260px;overflow:auto;border:1px solid #ececec;border-radius:8px;padding:4px}
+.access-member-list label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-size:12.5px}
+.access-member-list label:hover{background:#f6f6f6}
+.access-member-list small{color:#999;margin-left:auto}
+/* Admin: everyone's access */
+.access-matrix-wrap{overflow:auto;max-height:70vh;border:1px solid #ececec;border-radius:10px}
+.access-matrix{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}
+.access-matrix th,.access-matrix td{border-bottom:1px solid #f0f0f0;border-right:1px solid #f4f4f4;padding:7px 10px;white-space:nowrap;text-align:left;vertical-align:middle}
+.access-matrix thead th{position:sticky;top:0;background:#fafafa;z-index:2;font-size:11px;color:#666;font-weight:600}
+.access-matrix thead tr+tr th{top:31px}
+.access-matrix th.access-matrix-user{position:sticky;left:0;background:#fff;z-index:1;min-width:180px}
+.access-matrix thead th.access-matrix-user{z-index:3;background:#fafafa}
+.access-matrix th.is-sheet,.access-matrix td.is-sheet{background:#fcfcfc}
+.access-matrix .access-role{display:inline-block;font-weight:600;color:#222}
+.access-matrix .access-via{display:block;color:#999;font-size:10.5px;font-weight:400}
+.access-matrix td.is-none{color:#c8c8c8}
+.access-matrix td.is-admin .access-role{color:#555}
+.access-matrix tr.is-inactive th,.access-matrix tr.is-inactive td{opacity:.55}
+.access-matrix-toggle{border:0;background:transparent;padding:0 4px;font-size:11px;color:#555;cursor:pointer}
+.access-legend{display:flex;gap:14px;flex-wrap:wrap;color:#888;font-size:11.5px;margin:10px 2px}
+/* Share dialog: groups and pending requests */
+.access-share-section{margin-top:14px}
+.access-request-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #f1f1f1}
+.access-request-row>span{flex:1;min-width:0;font-size:12.5px}
+.access-request-row small{display:block;color:#8a8a8a}
+.access-request-row .access-request-actions{display:flex;gap:6px}
