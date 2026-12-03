@@ -78,7 +78,7 @@ export function exportFilename(filters={},format='csv',now=new Date(),names={}){
 // The API may answer in camelCase or in the table's snake_case; the UI reads one shape.
 export function normalizeEntry(e={}){
  const g=(a,b)=>e[a]??e[b]??null;
- return {id:g('id','id'),at:g('at','at'),userId:g('userId','user_id'),userName:g('userName','user_name'),action:g('action','action')||'',entityType:g('entityType','entity_type')||'',entityId:g('entityId','entity_id'),workspaceId:g('workspaceId','workspace_id'),sheetId:g('sheetId','sheet_id'),rowId:g('rowId','row_id'),columnId:g('columnId','column_id'),summary:g('summary','summary')||'',before:g('before','before'),after:g('after','after'),details:g('details','details'),client:g('client','client'),ip:g('ip','ip')};
+ return {id:g('id','id'),at:g('at','at'),userId:g('userId','user_id'),userName:g('userName','user_name'),action:g('action','action')||'',entityType:g('entityType','entity_type')||'',entityId:g('entityId','entity_id'),workspaceId:g('workspaceId','workspace_id'),sheetId:g('sheetId','sheet_id'),rowId:g('rowId','row_id'),columnId:g('columnId','column_id'),summary:g('summary','summary')||'',before:g('before','before'),after:g('after','after'),details:g('details','details'),client:g('client','client'),ip:g('ip','ip'),item:g('item','item')/* v0.14 audit: server-resolved name */};
 }
 export function parseMaybeJSON(v){if(typeof v!=='string')return v;const t=v.trim();if(!/^[[{"]/.test(t)&&!/^(true|false|null|-?\d)/.test(t))return v;try{return JSON.parse(t);}catch{return v;}}
 export function prettyJSON(v){if(v===null||v===undefined||v==='')return '';const x=parseMaybeJSON(v);return typeof x==='string'?x:JSON.stringify(x,null,2);}
