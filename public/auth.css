@@ -1,0 +1,24 @@
+/* v0.13 auth: sign-in, first-run setup, profile menu and change-password dialog. Monochrome only. */
+body.auth-mode{background:#f5f5f6;margin:0}
+.auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1d1d1f}
+.auth-card{background:#fff;border:1px solid #e2e2e5;border-radius:14px;padding:30px;width:min(380px,100%);box-sizing:border-box;box-shadow:0 10px 32px #0000000f}
+.auth-brand{font-size:22px;font-weight:650;letter-spacing:-.6px;margin:0 0 4px}
+.auth-card p.auth-lead{margin:0 0 20px;color:#6b6b70;font-size:13px;line-height:1.5}
+.auth-field{display:block;font-size:12px;font-weight:600;margin:0 0 12px;color:#333}
+.auth-field input{display:block;width:100%;box-sizing:border-box;height:40px;margin-top:6px;border:1px solid #d6d6da;border-radius:8px;padding:0 12px;font:inherit;font-weight:400;font-size:14px;color:#1d1d1f;background:#fff}
+.auth-field input:focus{outline:2px solid #2b2b2e;outline-offset:1px}
+.auth-submit{margin-top:6px;width:100%;height:40px;border:0;border-radius:8px;background:#1d1d1f;color:#fff;font:600 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
+.auth-submit:hover{background:#383838}.auth-submit:disabled{opacity:.6;cursor:default}
+.auth-error{color:#b42318;font-size:13px;margin:10px 0 0;min-height:1em}
+.auth-hint{color:#8a8a8f;font-size:12px;margin:14px 0 0;line-height:1.5}
+.auth-menu{position:fixed;z-index:1000;min-width:220px;background:#fff;border:1px solid #e2e2e5;border-radius:10px;box-shadow:0 10px 30px #0000001f;padding:6px;font-size:13px;color:#1d1d1f}
+.auth-menu .auth-menu-who{padding:8px 10px 10px;border-bottom:1px solid #eee;margin-bottom:4px}
+.auth-menu .auth-menu-who b{display:block;font-weight:600}.auth-menu .auth-menu-who small{color:#6b6b70}
+.auth-menu button{display:flex;width:100%;justify-content:flex-start;border:0;background:transparent;border-radius:6px;padding:8px 10px;font-size:13px;color:#1d1d1f;cursor:pointer}
+.auth-menu button:hover{background:#f2f2f3}
+.auth-dialog{border:1px solid #e2e2e5;border-radius:14px;padding:0;box-shadow:0 10px 40px #00000026}
+.auth-dialog::backdrop{background:#0000002e}
+.auth-dialog .auth-card{border:0;box-shadow:none}
+.auth-dialog .auth-actions{display:flex;gap:8px;margin-top:8px}
+.auth-dialog .auth-actions button{flex:1;height:38px;border-radius:8px;font-weight:600}
+.auth-dialog .auth-cancel{background:#fff;border:1px solid #d6d6da;color:#1d1d1f}
