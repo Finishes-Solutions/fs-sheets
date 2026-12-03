@@ -1,0 +1,25 @@
+/* v0.15 files: upload tray, file type badges, Files column manager. Monochrome (AGENTS.md). */
+.upload-tray{position:fixed;right:18px;bottom:18px;z-index:1000;width:min(360px,calc(100vw - 36px));max-height:50vh;overflow:auto;background:#fff;border:1px solid #d9d9d9;border-radius:12px;box-shadow:0 12px 32px #1f1f1f26;padding:10px 12px;font-size:12px;color:#2e2e2e}
+.upload-tray header{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;border-bottom:1px solid #eee;margin-bottom:6px}
+.upload-tray header span{color:#6b6b6b;font-variant-numeric:tabular-nums}
+.upload-item{padding:6px 2px}
+.upload-line{display:flex;align-items:center;gap:8px}
+.upload-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+.upload-meta{color:#7a7a7a;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.upload-item.failed .upload-meta{color:#b42318}
+.upload-cancel{border:0;background:none;color:#5a5a5a;font-size:16px;line-height:1;padding:0 4px;cursor:pointer;border-radius:4px}
+.upload-cancel:hover{background:#f0f0f0}
+.upload-item progress{width:100%;height:4px;margin-top:5px;appearance:none;-webkit-appearance:none;border:0;border-radius:2px;background:#ececec;overflow:hidden}
+.upload-item progress::-webkit-progress-bar{background:#ececec}
+.upload-item progress::-webkit-progress-value{background:#2e2e2e}
+.upload-item progress::-moz-progress-bar{background:#2e2e2e}
+
+.file-badge{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;height:24px;padding:0 3px;border-radius:4px;border:1px solid #d6d6d6;background:#f4f4f4;color:#4a4a4a;font:600 8px/1 system-ui,-apple-system,sans-serif;letter-spacing:.3px;flex:none;overflow:hidden}
+.file-badge.field-thumb-lg{width:56px;height:56px;font-size:11px;border-radius:6px}
+.file-badge.field-photo-img{width:100%;height:auto;aspect-ratio:1;font-size:15px;border-radius:8px}
+.file-badge.kind-pdf,.file-badge.kind-video{background:#ececec}
+.field-thumbs.file-drop-over,.files-drop.file-drop-over{outline:2px dashed #6b6b6b;outline-offset:-2px;background:#f2f2f2}
+.files-drop{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px dashed #c9c9c9;border-radius:10px;padding:16px;margin-bottom:14px;color:#5a5a5a;text-align:center;cursor:pointer}
+.files-drop small{color:#8a8a8a}
+.field-photo .file-size{display:block;font-size:10px;color:#8a8a8a}
+.field-photo-open .file-badge{width:100%}

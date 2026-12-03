@@ -81,7 +81,7 @@ The importer never writes the SQLite file (it reads a snapshot taken with SQLite
 
 **Network.** Compose publishes the app and the database on 127.0.0.1 only. Inside the container the app listens on all interfaces with `SHEETS_TRUSTED_NETWORK=1`, so the office access code is not needed before the first account exists; once accounts exist, sign-in protects everything. Automatic folder imports read folders inside the container and are configured from the computer running Sheets only, so they are not available in Docker.
 
-**Files.** Uploaded files (Part K) go to `FILES_DIR=/data/files` in the `sheets-files` volume, or to Azure Blob storage (`STORAGE=azure-blob`; `docker compose --profile blob up -d blob` starts the Azurite emulator).
+**Files.** Uploaded files go to `FILES_DIR=/data/files` in the `sheets-files` volume (resumable uploads are staged in `SHEETS_UPLOAD_TMP=/data/uploads` on the same volume), or to Azure Blob storage (`STORAGE=azure-blob`; `docker compose --profile blob up -d blob` starts the Azurite emulator). File records are in the `files` table (`migrations/010_files.sql`). On first start after an import, files still embedded in the workspace as base64 (old attachments, photos, proof versions) are moved into storage automatically.
 
 ## Data and operating boundaries
 

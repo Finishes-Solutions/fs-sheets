@@ -34,6 +34,7 @@ ENV NODE_ENV=production \
     SHEETS_TRUSTED_NETWORK=1 \
     SHEETS_DATA_DIR=/data \
     FILES_DIR=/data/files \
+    SHEETS_UPLOAD_TMP=/data/uploads \
     PYTHON_BIN=python3
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json package-lock.json server.mjs ./
@@ -42,7 +43,7 @@ COPY --chown=node:node public ./public
 COPY --chown=node:node assets ./assets
 COPY --chown=node:node migrations ./migrations
 COPY --chown=node:node scripts ./scripts
-RUN mkdir -p /data/files && chown -R node:node /data
+RUN mkdir -p /data/files /data/uploads && chown -R node:node /data
 USER node
 EXPOSE 4317
 # Any answer from the app counts (once accounts exist, data APIs need a session); favicon.svg is public.

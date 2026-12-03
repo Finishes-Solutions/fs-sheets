@@ -12,7 +12,7 @@
 // The target must be new (only the starter workspace a first start creates), and no server may be running
 // on it (the instance lock is held while importing).
 import {DatabaseSync,backup} from 'node:sqlite';
-import {mkdtemp,rm,readdir,readFile,stat} from 'node:fs/promises';
+import {mkdtemp,rm,readdir,readFile,stat,mkdir,copyFile} from 'node:fs/promises';
 import os from 'node:os';import path from 'node:path';
 import pg from 'pg';
 import {openDatabase} from '../lib/db.mjs';
@@ -23,7 +23,7 @@ import {convertLegacyRows} from '../lib/compact-history.mjs';
 import {insertVersion} from '../lib/versions.mjs';
 import {LOCK_KEY} from '../lib/instance-lock.mjs';
 
-const TABLES=['state/sheet_store','history','redo_history','users','sessions','shares','groups','group_members','access_requests','trash','folder_imports','outbox','app_meta','audit_log'];
+const TABLES=['state/sheet_store','history','redo_history','users','sessions','shares','groups','group_members','access_requests','trash','folder_imports','outbox','app_meta','audit_log','files','uploads'];
 const SKIP=new Set(['state','sheet_store','sqlite_sequence','audit_meta','audit_fts','audit_fts_config','audit_fts_data','audit_fts_docsize','audit_fts_idx','audit_fts_content']);
 
 const size=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
@@ -39,7 +39,10 @@ export async function importSqlite(file,{databaseUrl=process.env.DATABASE_URL,ve
  let lock=null,src=null;
  try{
   // 1. A consistent snapshot of the SQLite database (the original is opened read-only).
-  {const orig=new DatabaseSync(file,{readOnly:true});try{await backup(orig,path.join(tmp,'snapshot.sqlite'));}finally{orig.close();}}
+  // A read-only folder (a Docker :ro mount) can stop SQLite from opening a WAL database in place; then the
+  // file and its -wal/-shm are copied to the temporary folder first and the snapshot is taken from the copy.
+  {let orig;try{orig=new DatabaseSync(file,{readOnly:true});orig.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get();}catch{try{orig?.close();}catch{}const dir=path.join(tmp,'copy');await mkdir(dir,{recursive:true});const to=path.join(dir,'source.sqlite');await copyFile(file,to);for(const x of ['-wal','-shm'])await copyFile(file+x,to+x).catch(()=>{});orig=new DatabaseSync(to,{readOnly:true});}
+   try{await backup(orig,path.join(tmp,'snapshot.sqlite'));}finally{orig.close();}}
   src=new DatabaseSync(path.join(tmp,'snapshot.sqlite'),{readOnly:true});
   const tables=new Set(src.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r=>r.name));
   const rows=(t,order='')=>tables.has(t)?src.prepare(`SELECT * FROM "${t}"${order}`).all():[];
@@ -52,7 +55,7 @@ export async function importSqlite(file,{databaseUrl=process.env.DATABASE_URL,ve
   lock=new pg.Client({connectionString:databaseUrl,application_name:'sheets-import-lock'});await lock.connect();
   if(!(await lock.query('SELECT pg_try_advisory_lock($1) AS ok',[LOCK_KEY])).rows[0].ok)throw Error('Sheets is running on this database. Stop it first (docker compose stop app), then import.');
   const counts=async t=>(await db.get(`SELECT count(*) n FROM ${t}`)).n;
-  const busy=[];for(const t of ['users','audit_log','history','redo_history','trash','sessions','shares','groups','access_requests','folder_imports','outbox'])if(await counts(t))busy.push(t);// (versions: an automatic backup of the starter workspace is harmless)
+  const busy=[];for(const t of ['users','audit_log','history','redo_history','trash','sessions','shares','groups','access_requests','folder_imports','outbox','files'])if(await counts(t))busy.push(t);// (versions: an automatic backup of the starter workspace is harmless)
   const cur=await db.get('SELECT revision FROM state WHERE id=1');if(cur&&Number(cur.revision)>1)busy.push('state (revision '+cur.revision+')');
   if(busy.length&&!replace)throw Error('The target database already has data ('+busy.join(', ')+'). Import into a new database, or add --replace to delete everything in it first.');
 
@@ -71,7 +74,7 @@ export async function importSqlite(file,{databaseUrl=process.env.DATABASE_URL,ve
   await db.tx(async t=>{
    if(replace){
     await t.exec('SET LOCAL session_replication_role = replica');// lets the audit log be emptied (its triggers refuse otherwise)
-    await t.exec('DELETE FROM sheet_store; DELETE FROM state; DELETE FROM history; DELETE FROM redo_history; DELETE FROM users; DELETE FROM sessions; DELETE FROM shares; DELETE FROM groups; DELETE FROM group_members; DELETE FROM access_requests; DELETE FROM trash; DELETE FROM folder_imports; DELETE FROM outbox; DELETE FROM versions; DELETE FROM audit_log; DELETE FROM app_meta');
+    await t.exec('DELETE FROM sheet_store; DELETE FROM state; DELETE FROM history; DELETE FROM redo_history; DELETE FROM users; DELETE FROM sessions; DELETE FROM shares; DELETE FROM groups; DELETE FROM group_members; DELETE FROM access_requests; DELETE FROM trash; DELETE FROM folder_imports; DELETE FROM outbox; DELETE FROM versions; DELETE FROM audit_log; DELETE FROM app_meta; DELETE FROM files; DELETE FROM uploads');
     await t.exec('SET LOCAL session_replication_role = origin');
    }
    const ins=async(table,list,columns,map)=>{
@@ -102,6 +105,8 @@ export async function importSqlite(file,{databaseUrl=process.env.DATABASE_URL,ve
    await ins('folder_imports',rows('folder_imports'),['id','sheet_id','folder','key_column_id','mode','after','enabled','created_at','runs','seen'],r=>[r.id,r.sheet_id,r.folder,r.key_column_id??null,r.mode,r.after,bool(r.enabled,true),ts(r.created_at,now),r.runs??'[]',r.seen??'[]']);
    await ins('outbox',rows('outbox',' ORDER BY id'),['id','person','to_addr','subject','text','html','kind','created_at','sent_at','attempts','last_error'],r=>[r.id,r.person,r.to_addr,r.subject,r.text,r.html??null,r.kind??null,ts(r.created_at,now),ts(r.sent_at),r.attempts??0,r.last_error??null]);
    await ins('app_meta',rows('app_meta').filter(r=>r.key!=='instance'),['key','value'],r=>[r.key,r.value??null]);
+   // v0.15 K-era SQLite databases: file metadata (the bytes are in the files folder beside the database; copy it into the sheets-files volume). Unfinished uploads are not copied.
+   if(tables.has('files'))await ins('files',rows('files',' ORDER BY rowid'),['id','name','mime','size','sha256','storage_key','created_by','created_at','sheet_id','row_id','column_id','deleted_at','preview_status','thumb_key','meta'],r=>[r.id,r.name,r.mime,r.size,r.sha256,r.storage_key,r.created_by??null,ts(r.created_at,now),r.sheet_id??null,r.row_id??null,r.column_id??null,ts(r.deleted_at),r.preview_status??null,r.thumb_key??null,r.meta||'{}']);
    // The audit log, ids kept, oldest first, in batches (it can be large).
    {const has=cols('audit_log');let n=0,after=0;
     if(has.size)for(;;){const part=src.prepare('SELECT * FROM audit_log WHERE id>? ORDER BY id LIMIT 5000').all(after);if(!part.length)break;
@@ -137,6 +142,7 @@ if(import.meta.url===`file://${process.argv[1]}`||process.argv[1]?.endsWith('imp
   const r=await importSqlite(args[0],{versionsDir,replace});
   console.log('\nImported into Postgres (rows: SQLite -> Postgres):');
   for(const [t,v] of Object.entries(r.report))console.log(`  ${t.padEnd(18)} ${String(v.sqlite).padStart(8)} -> ${String(v.postgres).padEnd(8)}${v.detail?'  '+v.detail:''}`);
+  if(r.report.files?.sqlite)console.log('File records were copied: copy the files folder beside the SQLite database into the sheets-files volume (FILES_DIR) too.');
   if(r.skipped.length)console.log('Tables not copied (not used by this version): '+r.skipped.join(', '));
   console.log(r.ok?'\nAll counts match. Start Sheets (docker compose up -d) and sign in as before.':'\nSome counts differ: check the lines above.');
   process.exit(r.ok?0:2);

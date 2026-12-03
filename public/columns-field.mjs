@@ -4,8 +4,10 @@
 // on top of the row dialog without discarding it.
 import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
 import {imageAttachments,signatureText,formatHours,formatTime,isFieldType} from '/lib/columns-field.mjs';
+import {openFileViewer,attachmentFiles} from './file-viewer.mjs';// v0.15 viewer
 import {validateCell} from '/lib/columns.mjs';
 import {qrSVG} from '/lib/qr.mjs';
+import {fileThumbHTML,fileSizeLabel,openFiles,uploadFiles,attachmentFor,droppedFiles} from './files.mjs';import {isStoredFile,FILE_KIND_PRESETS} from '/lib/files-state.mjs';// v0.15 files: the image type is the Files column
 
 let o=null,dlg=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -24,6 +26,7 @@ export function initColumnsField(options){
   'field-image':el=>imageManager(el.dataset.row,el.dataset.col),
   'field-image-view':el=>imageViewer(el.dataset.row,el.dataset.col,Number(el.dataset.index)||0),
   'field-image-remove':el=>removeImage(el.dataset.row,el.dataset.col,el.dataset.id),
+  'field-files-pick':el=>el.closest('dialog')?.querySelector('[data-field-upload]')?.click(),// v0.15 files
   'field-sign':el=>signatureDialog(el.dataset.row,el.dataset.col),
   'field-sign-clear':el=>clearSignature(el.dataset.row,el.dataset.col),
   'field-barcode':el=>barcodeDialog(el.dataset.row,el.dataset.col),
@@ -31,7 +34,14 @@ export function initColumnsField(options){
   'field-dialog-close':()=>closeDialog(),
   'field-open-row':el=>{const d=el.dataset||{};setTimeout(()=>{const {r}=find(d.row,'',d.sheet);if(r)o.openRowPanel(d.row,'details');else o.toast('That row no longer exists.');},0);}
  });
+ // v0.15 files: drop files on a Files cell (grid or row form) to upload them into it.
+ const cellOf=e=>e.target?.closest?.('[data-action="field-image"][data-row][data-col],[data-files-drop]');
+ document.addEventListener('dragover',e=>{const el=cellOf(e);if(!el||!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect='copy';el.classList.add('file-drop-over');});
+ document.addEventListener('dragleave',e=>{const el=cellOf(e);if(el&&!el.contains(e.relatedTarget))el.classList.remove('file-drop-over');});
+ document.addEventListener('drop',e=>{const el=cellOf(e);if(!el)return;e.preventDefault();el.classList.remove('file-drop-over');const files=droppedFiles(e.dataTransfer);if(files.length)addImages(el.dataset.row,el.dataset.col,files);});
 }
+// v0.15 files: a file's thumbnail (stored files: made at upload; old photos: the app's small copy) or type badge.
+const thumb=(a,cls)=>!isStoredFile(a)&&/^image\//.test(a?.type||'')&&a.data?o.thumbImg(a,cls):fileThumbHTML(a,cls);
 
 // ---- grid cell (hook in app.js editor()) ----
 export function fieldCell(s,r,c,v,attrs,locked){
@@ -39,7 +49,7 @@ export function fieldCell(s,r,c,v,attrs,locked){
  const value=raw(r,c);if(isFormula(value))return null;
  const ids=`data-row="${r.id}" data-col="${c.id}"`;
  if(c.type==='image'){const imgs=imageAttachments(r,value),shown=imgs.slice(0,3);
-  return btn(shown.map(a=>o.thumbImg(a,'field-thumb')).join('')+(imgs.length>3?`<span class="field-more">+${imgs.length-3}</span>`:'')+(imgs.length?'':`<span class="muted">${locked?'—':'＋ Photo'}</span>`),'field-image',`${attrs} title="${imgs.length} photo${imgs.length===1?'':'s'}"`,'field-thumbs');}
+  return btn(shown.map(a=>thumb(a,'field-thumb')).join('')+(imgs.length>3?`<span class="field-more">+${imgs.length-3}</span>`:'')+(imgs.length?'':`<span class="muted">${locked?'—':'＋ Files'}</span>`),'field-image',`${attrs} ${attrs.includes('data-row=')?'':ids} title="${imgs.length} file${imgs.length===1?'':'s'}${locked?'':' · drop files here'}"`,'field-thumbs');}
  if(c.type==='signature'){if(value&&typeof value==='object'&&value.image)return btn(`<img class="field-sig-img" src="${esc(value.image)}" alt="Signature of ${esc(value.name)}"><span class="field-sig-name">${esc(value.name)}</span>`,'field-sign',`${attrs} title="${esc(signatureText(value))}"`,'field-sig');
   return locked?'<span class="formula-value">—</span>':btn('<span class="muted">＋ Sign</span>','field-sign',attrs,'rich-cell field-sign-btn');}
  if(c.type==='barcode'){const code=typeof value==='string'?value:'';const qr=code&&c.barcodeDisplay!=='text'?qrMarkup(code,20):'';
@@ -53,7 +63,7 @@ export function fieldCell(s,r,c,v,attrs,locked){
 export function fieldFormField(s,r,c,name,locked){
  if(!isFieldType(c.type))return null;const value=raw(r,c);if(isFormula(value))return null;
  const ids=`data-row="${r.id}" data-col="${c.id}"`,label=`<span class="field-label">${esc(c.name)}</span>`;
- if(c.type==='image'){const imgs=imageAttachments(r,value);return `<div class="field field-image-field">${label}<div class="field-image-strip">${imgs.map((a,i)=>btn(o.thumbImg(a,'field-thumb-lg'),'field-image-view',`${ids} data-index="${i}" aria-label="View ${esc(a.name)}"`,'field-thumb-button')).join('')}${btn(locked?'View photos':imgs.length?'Manage photos':'＋ Add photos','field-image',ids,'secondary')}</div></div>`;}
+ if(c.type==='image'){const imgs=imageAttachments(r,value);return `<div class="field field-image-field">${label}<div class="field-image-strip" ${locked?'':`data-files-drop ${ids}`}>${imgs.map((a,i)=>btn(thumb(a,'field-thumb-lg'),'field-image-view',`${ids} data-index="${i}" aria-label="Open ${esc(a.name)}"`,'field-thumb-button')).join('')}${btn(locked?'View files':imgs.length?'Manage files':'＋ Add files','field-image',ids,'secondary')}</div></div>`;}
  if(c.type==='signature'){const signed=value&&typeof value==='object'&&value.image;return `<div class="field field-signature-field">${label}${signed?`<button type="button" class="field-sig-preview" data-action="field-sign" ${ids}><img src="${esc(value.image)}" alt="Signature of ${esc(value.name)}"></button><small>${esc(signatureText(value))}</small>`:locked?'<div class="readonly">Not signed</div>':btn('Sign…','field-sign',ids,'secondary')}</div>`;}
  if(locked)return null;
  if(c.type==='time')return `<label class="field">${esc(c.name)}<input name="${name}" type="time" value="${esc(typeof value==='string'?value:'')}"></label>`;
@@ -70,7 +80,7 @@ export function fieldColumnSections(existing,sections){
  const sel=(label,name,opts,value)=>`<label class="field">${esc(label)}<select name="${name}">${opts.map(([v,l])=>`<option value="${v}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
  return sec('fieldTime',sel('Time display','timeFormat',[['12h','12-hour (2:30 PM)'],['24h','24-hour (14:30)']],existing?.timeFormat||'12h'))
   +sec('fieldHours',sel('Hours display','hoursFormat',[['hmm','h:mm (1:30)'],['decimal','Decimal (1.50)']],existing?.hoursFormat||'hmm')+'<p class="hint">Hours are stored as numbers, so formulas, selections and reports add them up.</p>')
-  +sec('fieldImage',`<label class="field">Photos per cell<input name="maxImages" type="number" min="1" max="50" value="${Number(existing?.maxImages)||10}"></label><p class="hint">Photos are saved as row attachments. Large photos are resized to 2000 px before upload.</p>`)
+  +sec('fieldImage',`<label class="field">Files per cell<input name="maxImages" type="number" min="1" max="200" value="${Number(existing?.maxImages)||20}"></label><label class="field">Allowed types<input name="fileTypes" list="file-type-presets" placeholder="Any file" value="${esc(existing?.fileTypes||'')}"><datalist id="file-type-presets">${FILE_KIND_PRESETS.filter(([v])=>v).map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</datalist></label><label class="field">Largest file (MB)<input name="maxFileMB" type="number" min="1" step="1" placeholder="Server limit" value="${existing?.maxFileMB??''}"></label><p class="hint">Any file type unless you list some, e.g. image/*, .pdf, .dwg. Files are stored at full size; photos, PDFs and videos get thumbnails.</p>`)/* v0.15 files */
   +sec('fieldSignature',sel('Signing method','signatureMode',[['both','Draw or type'],['draw','Draw only'],['type','Type name only']],existing?.signatureMode||'both')+'<p class="hint">A signed cell is locked. Editors can clear it; every change is in the History.</p>')
   +sec('fieldBarcode',sel('Show in cell','barcodeDisplay',[['qr','Code with QR icon'],['text','Code only']],existing?.barcodeDisplay||'qr'));
 }
@@ -86,44 +96,39 @@ function openDialog(title,body,cls=''){
 function closeDialog(){if(dlg?.open)dlg.close();}
 const foot=html=>`<div class="modal-foot">${html}</div>`;
 
-// ---- images ----
+// ---- Files column (v0.15 files; the type is still called `image`) ----
 function imageManager(rowId,colId){
  const {s,r,c}=find(rowId,colId);if(!r||!c)return;
- const imgs=imageAttachments(r,raw(r,c)),locked=r.locked||!canEdit(s),max=Number(c.maxImages)||10,ids=`data-row="${r.id}" data-col="${c.id}"`;
- const grid=imgs.map((a,i)=>`<figure class="field-photo">${btn(o.thumbImg(a,'field-photo-img'),'field-image-view',`${ids} data-index="${i}" aria-label="View ${esc(a.name)}"`,'field-photo-open')}<figcaption title="${esc(a.name)}">${esc(a.name)}</figcaption>${locked?'':btn('×','field-image-remove',`${ids} data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}" title="Remove photo"`,'field-photo-remove')}</figure>`).join('');
- const adders=locked||imgs.length>=max?'':`<div class="field-photo-add"><label class="secondary-button">＋ Add photos<input type="file" accept="image/*" multiple hidden data-field-upload></label><label class="secondary-button">Take photo<input type="file" accept="image/*" capture="environment" hidden data-field-upload></label><small>${imgs.length} of ${max}</small></div>`;
- const d=openDialog(`${c.name} · ${o.title(s,r)}`,`${grid?`<div class="field-photo-grid">${grid}</div>`:`<p class="hint">${locked?'No photos.':'No photos yet. Add photos from your device or camera.'}</p>`}${adders}${r.locked?'<p class="hint">This row is locked.</p>':''}`+foot(btn('Done','field-dialog-close','','primary')),'field-image-dialog');
+ const imgs=imageAttachments(r,raw(r,c)),locked=r.locked||!canEdit(s),max=Number(c.maxImages)||20,ids=`data-row="${r.id}" data-col="${c.id}"`,accept=esc(c.fileTypes||'');
+ const grid=imgs.map((a,i)=>`<figure class="field-photo">${btn(thumb(a,'field-photo-img'),'field-image-view',`${ids} data-index="${i}" aria-label="Open ${esc(a.name)}"`,'field-photo-open')}<figcaption title="${esc(a.name)}">${esc(a.name)}<span class="file-size">${esc(fileSizeLabel(a))}</span></figcaption>${locked?'':btn('×','field-image-remove',`${ids} data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}" title="Remove file"`,'field-photo-remove')}</figure>`).join('');
+ const adders=locked||imgs.length>=max?'':`<div class="files-drop" data-files-drop ${ids} data-action="field-files-pick" role="button" tabindex="0"><b>Drop files here, paste, or click to choose</b><small>${c.fileTypes?esc(c.fileTypes):'Any file type'}${c.maxFileMB?` · up to ${esc(c.maxFileMB)} MB each`:''} · ${imgs.length} of ${max}</small></div><div class="field-photo-add"><label class="secondary-button">＋ Add files<input type="file" ${accept?`accept="${accept}"`:''} multiple hidden data-field-upload></label><label class="secondary-button">Take photo<input type="file" accept="image/*,video/*" capture="environment" hidden data-field-upload></label></div>`;
+ const d=openDialog(`${c.name} · ${o.title(s,r)}`,`${grid?`<div class="field-photo-grid">${grid}</div>`:`<p class="hint">${locked?'No files.':'No files yet.'}</p>`}${adders}${r.locked?'<p class="hint">This row is locked.</p>':''}`+foot(btn('Done','field-dialog-close','','primary')),'field-image-dialog');
  for(const input of d.querySelectorAll('[data-field-upload]'))input.addEventListener('change',()=>addImages(rowId,colId,[...input.files]));
+ d.onpaste=e=>{const files=droppedFiles(e.clipboardData);if(files.length&&!locked){e.preventDefault();addImages(rowId,colId,files);}};
+ d.querySelector('.files-drop')?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();d.querySelector('[data-field-upload]')?.click();}});
 }
 async function addImages(rowId,colId,files){
  const {s,r,c}=find(rowId,colId);if(!r||!c||!files.length)return;
- const max=Number(c.maxImages)||10,have=imageAttachments(r,raw(r,c)).length,room=max-have;
- if(room<=0)return o.toast(`This cell holds up to ${max} photos.`);
- const take=files.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|gif|webp|heic|heif)$/i.test(f.name)).slice(0,room);
- if(!take.length)return o.toast('Choose image files.');
- o.toast(`Adding ${take.length} photo${take.length===1?'':'s'}…`);
- const items=[];for(const f of take){try{items.push({id:o.uid(),...await downscaleImage(f)});}catch(e){o.toast(f.name+': '+e.message);}}
- if(!items.length)return;
- const ok=await o.mutate(`Added ${items.length} photo${items.length===1?'':'s'} to ${c.name}`,n=>{const rr=n.sheets.find(x=>x.id===s.id).rows.find(x=>x.id===r.id);const cur=Array.isArray(rr.cells[c.id])?rr.cells[c.id].filter(id=>rr.attachments.some(a=>a.id===id)):[];rr.attachments.push(...items);rr.cells[c.id]=[...cur,...items.map(a=>a.id)];validateCell(c,rr.cells[c.id]);});
- if(ok!==false&&dlg?.open)imageManager(rowId,colId);
- if(files.length>take.length)o.toast(`Only ${take.length} photo${take.length===1?' was':'s were'} added (limit ${max}).`);
+ if(r.locked||!canEdit(s))return o.toast('This row can’t take files.');
+ const max=Number(c.maxImages)||20,have=imageAttachments(r,raw(r,c)).length,room=max-have;
+ if(room<=0)return o.toast(`This cell holds up to ${max} files.`);
+ const {files:recs}=await uploadFiles(files,{sheetId:s.id,rowId:r.id,columnId:c.id},{accept:c.fileTypes||'',maxBytes:Number(c.maxFileMB)>0?Number(c.maxFileMB)*1024*1024:undefined,max:room});
+ if(!recs.length)return;
+ const items=recs.map(rec=>attachmentFor(rec,{columnId:c.id,by:o.user?.()||''}));
+ const ok=await o.mutate(`Added ${items.length} file${items.length===1?'':'s'} to ${c.name}`,n=>{const rr=n.sheets.find(x=>x.id===s.id)?.rows.find(x=>x.id===r.id);if(!rr)throw Error('That row was deleted while the files uploaded.');const cur=Array.isArray(rr.cells[c.id])?rr.cells[c.id].filter(id=>rr.attachments.some(a=>a.id===id)):[];rr.attachments.push(...items);rr.cells[c.id]=[...cur,...items.map(a=>a.id)];validateCell(c,rr.cells[c.id]);});
+ if(ok!==false&&dlg?.open&&dlg.classList.contains('field-image-dialog'))imageManager(rowId,colId);
 }
 async function removeImage(rowId,colId,id){
  const {s,r,c}=find(rowId,colId);if(!r||!c)return;const a=r.attachments.find(x=>x.id===id);
- if(!confirm(`Remove ${a?.name||'this photo'}?`))return;
- const ok=await o.mutate(`Removed a photo from ${c.name}`,n=>{const sh=n.sheets.find(x=>x.id===s.id),rr=sh.rows.find(x=>x.id===r.id);rr.cells[c.id]=(Array.isArray(rr.cells[c.id])?rr.cells[c.id]:[]).filter(x=>x!==id);
-  // The photo is a row attachment: delete it too unless another image cell in the row still shows it.
+ if(!confirm(`Remove ${a?.name||'this file'}? It goes to Trash, and Undo puts it back.`))return;
+ const ok=await o.mutate(`Removed ${a?.name||'a file'} from ${c.name}`,n=>{const sh=n.sheets.find(x=>x.id===s.id),rr=sh.rows.find(x=>x.id===r.id);rr.cells[c.id]=(Array.isArray(rr.cells[c.id])?rr.cells[c.id]:[]).filter(x=>x!==id);
+  // The file is a row attachment: take it off the row too unless another Files cell in the row still shows it.
   if(!sh.columns.some(col=>col.type==='image'&&Array.isArray(rr.cells[col.id])&&rr.cells[col.id].includes(id)))rr.attachments=rr.attachments.filter(x=>x.id!==id);});
  if(ok!==false&&dlg?.open)imageManager(rowId,colId);
 }
 function imageViewer(rowId,colId,index){
- const {s,r,c}=find(rowId,colId);if(!r||!c)return;const imgs=imageAttachments(r,raw(r,c));if(!imgs.length)return;
- let i=Math.max(0,Math.min(index,imgs.length-1));
- const d=openDialog(c.name,`<figure class="field-viewer"><img alt=""><figcaption></figcaption></figure>`+foot(`${btn('← Previous','',`data-nav="-1"`)}<span class="tab-spacer"></span><a class="secondary-button" data-dl download>Download</a>${btn('Next →','',`data-nav="1"`)}${btn('Back to photos','field-image',`data-row="${r.id}" data-col="${c.id}"`)}`),'field-viewer-dialog wide-dialog');
- const show=()=>{const a=imgs[i];const img=d.querySelector('.field-viewer img');img.src=a.data;img.alt=a.name;d.querySelector('.field-viewer figcaption').textContent=`${a.name} · ${i+1} of ${imgs.length} · ${o.title(s,r)}`;const dl=d.querySelector('[data-dl]');dl.href=a.data;dl.download=a.name;for(const b of d.querySelectorAll('[data-nav]'))b.disabled=imgs.length<2;};
- for(const b of d.querySelectorAll('[data-nav]'))b.addEventListener('click',()=>{i=(i+Number(b.dataset.nav)+imgs.length)%imgs.length;show();});
- d.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();i=(i+(e.key==='ArrowRight'?1:-1)+imgs.length)%imgs.length;show();}};
- show();
+ const {r,c}=find(rowId,colId);if(!r||!c)return;const imgs=imageAttachments(r,raw(r,c));if(!imgs.length)return;
+ openFiles(imgs,index);
 }
 // Photos over 2000 px (or over ~1.5 MB) are redrawn at 2000 px: JPEG for photos, PNG kept when it has
 // transparency and fits. GIFs stay as they are (animation). The result always fits the 2 MB attachment limit.

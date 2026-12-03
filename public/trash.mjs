@@ -4,7 +4,7 @@
 // for page==='trash' and calls refreshTrash() after live changes. This module repaints only #trash-list.
 import {removeWorkspace,filterTrash,daysLeft,describeCount,KIND_LABEL} from '/lib/trash-state.mjs';
 
-const KINDS=[['','Everything'],['sheet','Sheets'],['workspace','Workspaces'],['row','Rows']];
+const KINDS=[['','Everything'],['sheet','Sheets'],['workspace','Workspaces'],['row','Rows'],['file','Files']/* v0.15 files */];
 let ctx={getState:()=>null,apply:()=>{},busy:()=>false,toast:m=>console.info(m),icon:()=>'',esc:s=>String(s??''),modal:()=>{},dialog:null,mutate:async()=>false,navigate:()=>{},actions:null,headers:null};
 const data={status:'idle',items:[],days:30,error:'',code:0};
 let query='',kind='',seq=0,notice=null,cssLoaded=false;

@@ -56,7 +56,8 @@ services:
     ports:
       - "127.0.0.1:${SHEETS_APP_PORT:-4317}:4317"
     volumes:
-      # Uploaded files (FILES_DIR=/data/files) and archived workbook uploads (/data/imports).
+      # Uploaded files (FILES_DIR=/data/files), resumable-upload staging (SHEETS_UPLOAD_TMP=/data/uploads) and
+      # archived workbook uploads (/data/imports): all on this volume, none in the container layer.
       - sheets-files:/data
 
   # Azure Blob Storage emulator, only for trying STORAGE=azure-blob locally (Part K):
