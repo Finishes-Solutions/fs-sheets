@@ -1,6 +1,7 @@
 // v0.14 Part H: browser side of the data column types (rollup, quantity, lookupSelect, approval):
 // column settings, grid cells, row-detail fields, selection totals and CSV text. app.js calls these
 // through one-line hooks; shared rules live in lib/columns-data.mjs.
+import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
 import {DATA_TYPES,ROLLUP_AGGREGATES,STANDARD_UNITS,APPROVAL_STATUSES,unitsFor,quantityText,unitTotalsText,lookupOptions,lookupOptionValue,lookupStatus,lookupValue,approvalStatus,approversOf,canApprove,csvValue} from '../lib/columns-data.mjs';
 export {csvValue};
 
@@ -22,7 +23,7 @@ function optionsFor(c){const calc=h.calc(),state=h.state();if(!calc)return looku
 const shortDate=at=>{const d=new Date(at);return Number.isNaN(+d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
 export const approvalMeta=raw=>raw&&typeof raw==='object'&&raw.by?`${raw.by}${raw.at?' · '+shortDate(raw.at):''}`:'';
 // Client-side guess used only to simplify the UI; the server decides (lib/columns-data.mjs enforceApprovals).
-function mayDecide(s,c){const user=h.user();if(!user||user.isAdmin)return true;if(!s.myRole)return true;return canApprove(c,{user,role:s.myRole});}
+function mayDecide(s,c){const user=h.user(),role=s.myRole||accessRole(s);/* v0.14: role from Part E */if(!user||user.isAdmin)return true;if(!role)return true;return canApprove(c,{user,role});}
 
 // ---- Column editor sections ----
 export function dataColumnSettings(s,existing,section){

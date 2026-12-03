@@ -2,6 +2,7 @@
 // app.js calls these through one-line hooks marked `// v0.14 columns-field`. Pure value logic lives in
 // /lib/columns-field.mjs; the QR encoder in /lib/qr.mjs. Dialogs use their own <dialog> so they can open
 // on top of the row dialog without discarding it.
+import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
 import {imageAttachments,signatureText,formatHours,formatTime,isFieldType} from '/lib/columns-field.mjs';
 import {validateCell} from '/lib/columns.mjs';
 import {qrSVG} from '/lib/qr.mjs';
@@ -12,7 +13,7 @@ const btn=(label,action,extra='',cls='')=>`<button type="button" class="${cls}" 
 const find=(rowId,colId,sheetId)=>{const st=o.getState(),s=sheetId?st.sheets.find(x=>x.id===sheetId):o.sheet(),r=s?.rows.find(x=>x.id===rowId),c=s?.columns.find(x=>x.id===colId);return {s,r,c};};
 const raw=(r,c)=>r?.cells?.[c.id];
 const isFormula=v=>typeof v==='string'&&v.startsWith('=');
-const canEdit=s=>!['viewer','commenter'].includes(s?.myRole||'');// Part E exposes myRole; the server enforces it regardless
+const canEdit=s=>!['viewer','commenter'].includes(s?.myRole||accessRole(s)||'');// Part E exposes myRole; the server enforces it regardless
 const qrCache=new Map();
 export function qrMarkup(code,size=20){const k=code+'|'+size;let h=qrCache.get(k);if(h===undefined){try{h=qrSVG(code,{size,border:size<40?1:4,label:'QR code for '+code});}catch{h='';}if(qrCache.size>2000)qrCache.clear();qrCache.set(k,h);}return h;}
 
