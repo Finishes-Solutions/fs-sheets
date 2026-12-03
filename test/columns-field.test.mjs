@@ -40,7 +40,7 @@ test('hours accept h:mm, decimals and units; display h:mm or decimal; formulas a
 
 test('barcode stores a trimmed code string; image and signature need their own editors',()=>{
  assert.equal(parseCell(B,'  SKU-001 '),'SKU-001');validateCell(B,'SKU-001');assert.throws(()=>validateCell(B,'x'.repeat(1001)));assert.throws(()=>validateCell(B,42));
- assert.throws(()=>parseCell(I,'photo.jpg'),/photo picker/);assert.deepEqual(parseCell(I,['a','b']),['a','b']);
+ assert.throws(()=>parseCell(I,'photo.jpg'),/file picker/ /* v0.15 files */);assert.deepEqual(parseCell(I,['a','b']),['a','b']);
  validateCell(I,['a','b','c']);assert.throws(()=>validateCell(I,['a','b','c','d']),'over the column limit');assert.throws(()=>validateCell(I,['a','a']));assert.throws(()=>validateCell(I,[1]));
  assert.throws(()=>parseCell(S,'Ana'),/signature pad/);validateCell(S,sig());validateCell(S,sig('Bo',{method:'type',by:undefined}));
  for(const bad of [sig('',{}),sig('x'.repeat(121)),{...sig(),image:'javascript:alert(1)'},{...sig(),image:'data:text/html;base64,AAAA'},{...sig(),at:'never'},{...sig(),method:'stamp'},['x']])assert.throws(()=>validateCell(S,bad),JSON.stringify(bad).slice(0,40));
@@ -97,7 +97,8 @@ test('column settings are saved per type and only shown for that type',()=>{
  assert.equal(buildColumn({name:'Start',type:'time',timeFormat:'24h'},cols,null,id).timeFormat,'24h');
  assert.equal(buildColumn({name:'Start',type:'time',timeFormat:'bogus'},cols,null,id).timeFormat,'12h');
  assert.equal(buildColumn({name:'H',type:'hours',hoursFormat:'decimal'},cols,null,id).hoursFormat,'decimal');
- assert.equal(buildColumn({name:'P',type:'image',maxImages:'999'},cols,null,id).maxImages,50);
+ assert.equal(buildColumn({name:'P',type:'image',maxImages:'999'},cols,null,id).maxImages,200);// v0.15 files: up to 200 files per cell
+ {const f=buildColumn({name:'F',type:'image',fileTypes:'image/*, .PDF, bad type, <x>',maxFileMB:'25'},cols,null,id);assert.equal(f.fileTypes,'image/*,.pdf');assert.equal(f.maxFileMB,25);assert.equal(buildColumn({name:'G',type:'image',maxFileMB:''},cols,null,id).maxFileMB,null);}// v0.15 files
  assert.equal(buildColumn({name:'S',type:'signature',signatureMode:'type'},cols,null,id).signatureMode,'type');
  assert.equal(buildColumn({name:'B',type:'barcode'},cols,null,id).barcodeDisplay,'qr');
  assert.equal(buildColumn({name:'B',type:'barcode'},cols,{id:'b',name:'B',type:'barcode',barcodeDisplay:'text'},id).barcodeDisplay,'text','kept when editing');

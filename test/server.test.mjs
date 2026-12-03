@@ -22,9 +22,12 @@ test('API persists, applies rules, prevents stale writes, and restores undo',asy
  assert.equal((await post('/api/undo',{revision:teamSaved.revision},{'X-Sheets-Client':'tester-b'})).status,409);
  assert.equal((await post('/api/undo',{revision:teamSaved.revision},clientHeaders)).status,200);
  const reviewState=await get();const reviewedRow=reviewState.state.sheets[0].rows[0];reviewedRow.proofs=[{id:'proof-test',name:'Creative brief',reviewers:['Alex'],versions:[{id:'proof-v1',by:'Alex',at:'2026-11-02T12:00:00Z',file:{name:'brief.txt',type:'text/plain',data:'data:text/plain;base64,YnJpZWY='},comments:[],decisions:[{id:'decision-1',by:'Alex',at:'2026-11-02T13:00:00Z',decision:'Approved',text:''}]}]}];
- r=await post('/api/state',reviewState,clientHeaders);assert.equal(r.status,200);const proofSaved=await r.json();await stop();proc=start();await ready(proc);assert.deepEqual((await get()).state.sheets[0].rows[0].proofs,reviewedRow.proofs);
+ r=await post('/api/state',reviewState,clientHeaders);assert.equal(r.status,200);const proofSaved=await r.json();await stop();proc=start();await ready(proc);
+ // v0.15 files: the restart moved the proof file out of the state into file storage (same bytes, now {fileId,size}).
+ const afterRestart=await get(),movedFile=afterRestart.state.sheets[0].rows[0].proofs[0].versions[0].file;assert.match(movedFile.fileId,/^[0-9a-f-]{36}$/);assert.equal(movedFile.data,undefined);assert.equal(movedFile.size,5);assert.equal(await (await fetch(url+'/api/files/'+movedFile.fileId)).text(),'brief');
+ const expected=structuredClone(reviewedRow.proofs);expected[0].versions[0].file={name:'brief.txt',type:'text/plain',size:5,fileId:movedFile.fileId};assert.deepEqual(afterRestart.state.sheets[0].rows[0].proofs,expected);
  const invalidProof=structuredClone(proofSaved);invalidProof.state.sheets[0].rows[0].proofs[0].versions[0].decisions[0].by='Unknown';assert.equal((await post('/api/state',invalidProof,clientHeaders)).status,400);
- assert.equal((await post('/api/undo',{revision:proofSaved.revision},clientHeaders)).status,200);assert.equal((await get()).state.sheets[0].rows[0].proofs,undefined);
+ assert.equal((await post('/api/undo',{revision:afterRestart.revision},clientHeaders)).status,200);assert.equal((await get()).state.sheets[0].rows[0].proofs,undefined);// v0.15 files: the move is not an undo step
  assert.equal((await fetch(url+'/lib/proofs.mjs')).status,200);
  assert.equal((await fetch(url+'/lib/reporting.mjs')).status,200);
  for(const p of ['/lib/search.mjs','/command-palette.mjs','/command-palette.css'])assert.equal((await fetch(url+p)).status,200,p);// v0.13 search
