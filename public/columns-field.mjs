@@ -4,6 +4,7 @@
 // on top of the row dialog without discarding it.
 import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
 import {imageAttachments,signatureText,formatHours,formatTime,isFieldType} from '/lib/columns-field.mjs';
+import {openFileViewer,attachmentFiles} from './file-viewer.mjs';// v0.15 viewer
 import {validateCell} from '/lib/columns.mjs';
 import {qrSVG} from '/lib/qr.mjs';
 
@@ -116,14 +117,9 @@ async function removeImage(rowId,colId,id){
   if(!sh.columns.some(col=>col.type==='image'&&Array.isArray(rr.cells[col.id])&&rr.cells[col.id].includes(id)))rr.attachments=rr.attachments.filter(x=>x.id!==id);});
  if(ok!==false&&dlg?.open)imageManager(rowId,colId);
 }
-function imageViewer(rowId,colId,index){
+function imageViewer(rowId,colId,index){// v0.15 viewer: photos open in the shared file viewer
  const {s,r,c}=find(rowId,colId);if(!r||!c)return;const imgs=imageAttachments(r,raw(r,c));if(!imgs.length)return;
- let i=Math.max(0,Math.min(index,imgs.length-1));
- const d=openDialog(c.name,`<figure class="field-viewer"><img alt=""><figcaption></figcaption></figure>`+foot(`${btn('← Previous','',`data-nav="-1"`)}<span class="tab-spacer"></span><a class="secondary-button" data-dl download>Download</a>${btn('Next →','',`data-nav="1"`)}${btn('Back to photos','field-image',`data-row="${r.id}" data-col="${c.id}"`)}`),'field-viewer-dialog wide-dialog');
- const show=()=>{const a=imgs[i];const img=d.querySelector('.field-viewer img');img.src=a.data;img.alt=a.name;d.querySelector('.field-viewer figcaption').textContent=`${a.name} · ${i+1} of ${imgs.length} · ${o.title(s,r)}`;const dl=d.querySelector('[data-dl]');dl.href=a.data;dl.download=a.name;for(const b of d.querySelectorAll('[data-nav]'))b.disabled=imgs.length<2;};
- for(const b of d.querySelectorAll('[data-nav]'))b.addEventListener('click',()=>{i=(i+Number(b.dataset.nav)+imgs.length)%imgs.length;show();});
- d.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();i=(i+(e.key==='ArrowRight'?1:-1)+imgs.length)%imgs.length;show();}};
- show();
+ openFileViewer(attachmentFiles(imgs),index,{context:`${o.title(s,r)} · ${c.name}`,toast:o.toast});
 }
 // Photos over 2000 px (or over ~1.5 MB) are redrawn at 2000 px: JPEG for photos, PNG kept when it has
 // transparency and fits. GIFs stay as they are (animation). The result always fits the 2 MB attachment limit.
