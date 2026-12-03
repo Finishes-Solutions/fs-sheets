@@ -1,0 +1,59 @@
+/* v0.14 Part I: field column types (photo, signature, barcode). Monochrome. */
+.field-thumbs,.field-sig,.field-qr-btn,.field-thumb-button,.field-photo-open,.field-sig-preview{border:0;background:none;padding:0;margin:0;cursor:pointer;color:inherit;font:inherit}
+.field-thumbs{display:inline-flex;align-items:center;gap:4px;width:100%;min-height:27px;text-align:left}
+.field-thumbs img,.field-thumb{width:24px;height:24px;object-fit:cover;border-radius:4px;border:1px solid #d6d6d6;background:#f4f4f4;flex:none}
+.field-more{font-size:11px;color:#555;background:#efefef;border-radius:10px;padding:1px 6px}
+.field-sig{display:inline-flex;align-items:center;gap:6px;width:100%;min-height:27px;overflow:hidden;text-align:left}
+.field-sig-img{height:24px;max-width:90px;object-fit:contain;flex:none}
+.field-sig-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#444}
+.field-sign-btn{color:#555}
+.grid td.cell .field-code-input{flex:1;min-width:0}
+.field-qr-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;border-radius:4px;margin-right:4px}
+.field-qr-btn:hover,.field-qr-btn:focus-visible{outline:1px solid #999}
+.field-qr-btn svg{display:block;width:20px;height:20px}
+.field-qr-empty{color:#999;font-size:14px}
+/* row details */
+.field-label{display:block;font-size:11px;font-weight:500;color:#777;margin-bottom:8px}
+.field-image-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.field-thumb-lg{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #ddd;display:block}
+.field-sig-preview img{max-width:260px;max-height:80px;border:1px solid #e2e2e2;border-radius:6px;background:#fff;padding:4px;display:block}
+.field-signature-field small{display:block;margin-top:6px;color:#777}
+.field-inline{display:flex;gap:8px;align-items:center}.field-inline input{flex:1;min-width:0}
+.field-qr-preview svg{display:block;border:1px solid #eee;border-radius:6px}
+/* dialogs */
+dialog.field-dialog{padding:0;width:min(560px,calc(100vw - 24px))}
+dialog.field-dialog.wide-dialog{width:min(900px,calc(100vw - 24px));max-width:min(900px,calc(100vw - 24px))}
+dialog.field-dialog .modal-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ececec}
+dialog.field-dialog .modal-head h2{margin:0;overflow-wrap:anywhere}
+dialog.field-dialog .modal-body{overflow:auto}
+dialog.field-dialog .modal-foot{display:flex;gap:8px;align-items:center;border-top:1px solid #ececec;flex-wrap:wrap}
+dialog.field-dialog .tab-spacer{flex:1}
+.field-dialog .secondary-button{display:inline-flex;align-items:center;gap:6px;border:1px solid #d9d9d9;background:#fff;color:#333;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;text-decoration:none}
+.field-dialog .secondary-button:hover{background:#f5f5f5}
+.field-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-bottom:16px}
+.field-photo{position:relative;margin:0}
+.field-photo-img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid #e0e0e0;display:block;background:#f4f4f4}
+.field-photo-open{display:block;width:100%}
+.field-photo figcaption{font-size:11px;color:#666;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-photo-remove{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:1px solid #ccc;background:#fffffff0;color:#222;font-size:15px;line-height:1;cursor:pointer}
+.field-photo-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.field-photo-add small{color:#888}
+.field-viewer{margin:0;text-align:center}
+.field-viewer img{max-width:100%;max-height:56vh;object-fit:contain;background:#f4f4f4;border-radius:8px}
+.field-viewer figcaption{margin-top:8px;font-size:12px;color:#666}
+.field-sig-tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid #e6e6e6}
+.field-sig-tabs button{border:0;background:none;padding:8px 12px;font-size:12px;color:#777;border-bottom:2px solid transparent;cursor:pointer}
+.field-sig-tabs button[aria-selected="true"]{color:#111;border-bottom-color:#111}
+.field-sig-pad{position:relative;margin-bottom:12px}
+.field-sig-pad canvas{width:100%;height:auto;aspect-ratio:3/1;border:1px solid #d6d6d6;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.field-sig-line{position:absolute;left:24px;right:24px;bottom:34px;border-top:1px solid #bbb;font-size:10px;color:#999;padding-top:2px;pointer-events:none}
+.field-sig-pad .text-button{margin-top:6px}
+.field-sig-typed-preview{font:italic 40px "Snell Roundhand","Segoe Script","Brush Script MT","Apple Chancery",cursive;color:#111;border:1px solid #d6d6d6;border-radius:8px;padding:18px 16px;min-height:86px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.field-sig-view{margin:0}
+.field-sig-view img{display:block;max-width:100%;max-height:200px;margin:0 auto 12px;border:1px solid #eee;border-radius:8px;background:#fff;padding:8px}
+.field-sig-view figcaption{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#666;text-align:center}.field-sig-view figcaption b{color:#222;font-size:14px}
+.field-qr-large{display:flex;justify-content:center;margin-bottom:14px}.field-qr-large svg{border:1px solid #eee;border-radius:8px;max-width:100%;height:auto}
+.field-code-text{text-align:center;font-family:ui-monospace,Menlo,monospace;word-break:break-all;color:#333!important}
+.field-scan{margin-bottom:12px}.field-scan video{width:100%;max-height:300px;background:#111;border-radius:8px;object-fit:cover}
+.field-report-totals{display:flex;gap:18px;flex-wrap:wrap;justify-content:flex-end;padding:10px 14px;border-top:1px solid #ececec;font-size:12px;color:#555}
+.field-report-totals b{color:#111}.field-report-totals small{color:#888}
+@media print{.field-qr-btn{display:none}}
