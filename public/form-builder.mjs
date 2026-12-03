@@ -6,8 +6,8 @@
 // Settings (Part P's options, from lib/form-settings.mjs) and Share (link, QR code, who can respond,
 // Close form). A live preview shows the form as respondents see it. Saving writes one form object:
 // items (questions + sections, in order) with columnIds kept in the same order for older code.
-import * as formSettings from '/lib/form-settings.mjs';// Part P's module: read through the adapter below only
-import {formItems,questionIds,moveItem,defaultQuestionIds,conditionProblems,responseCount,duplicateForm,brandHTML,brandFile,BRAND_MIME,askable,primaryColumn,closedMessage,sectionHTML} from '/lib/form-layout.mjs';
+import {FORM_SETTINGS_DEFAULTS,FILTER_OPS,FORM_LIMITS,formSettings,validateFormSettings,parseDefault,eligibleColumns} from '/lib/form-settings.mjs';// Part P owns what each setting does
+import {formItems,questionIds,moveItem,defaultQuestionIds,conditionProblems,responseCount,duplicateForm,brandHTML,brandFile,BRAND_MIME,askable,primaryColumn,sectionHTML} from '/lib/form-layout.mjs';
 import {qrSVG} from '/lib/qr.mjs';
 import {fileUrl} from '/lib/files-state.mjs';
 import {uploadFile} from '/files.mjs';
@@ -17,16 +17,14 @@ const esc=v=>ctx.esc(v),ic=(n,s=16)=>ctx.icon(n,s);
 let cssLoaded=false;
 const loadCSS=()=>{if(cssLoaded||typeof document==='undefined'||document.querySelector('link[href^="/form-builder.css"]'))return;cssLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='/form-builder.css?v=0.16';document.head.appendChild(l);};
 
-// ---- Part P adapter: the only place that touches lib/form-settings.mjs. Namespace import so a renamed
-// export can never stop the app from loading; each piece falls back to a safe default.
-const SETTINGS_DEFAULTS=formSettings.FORM_SETTINGS_DEFAULTS||formSettings.FORM_DEFAULTS||formSettings.DEFAULT_FORM_SETTINGS||{};
-function normalizeSettings(form,sheet){const fn=formSettings.normalizeFormSettings||formSettings.normalizeForm;try{const x=fn?fn(form,sheet):null;return x&&typeof x==='object'?{...form,...x}:form;}catch{return form;}}
-function settingsProblems(form,sheet){const fn=formSettings.validateFormSettings||formSettings.validateForm;if(!fn)return [];try{const v=fn(form,sheet);return Array.isArray(v)?v.map(String):Array.isArray(v?.problems)?v.problems.map(String):v?.error?[String(v.error)]:[];}catch(e){return [e.message];}}
+// Settings come from Part P's lib/form-settings.mjs: defaults, which columns each setting may use, validation.
+const SETTINGS_DEFAULTS=FORM_SETTINGS_DEFAULTS;
+const eligible=role=>eligibleColumns(B.sheet,role);
+const defaultText=v=>Array.isArray(v)?v.join(', '):v===true?'true':v===false?'false':v&&typeof v==='object'?String(v.label||v.name||v.address||''):String(v??'');
 
 const TYPE_LABEL={text:'Text',longText:'Long text',number:'Number',currency:'Currency',percent:'Percent',date:'Date',datetime:'Date & time',checkbox:'Checkbox',select:'Dropdown',multiselect:'Multi-select',symbol:'Symbol',contact:'Contact',image:'Files',files:'Files',duration:'Duration',tags:'Tags'};
 const typeLabel=c=>TYPE_LABEL[c?.type]||String(c?.type||'Text').replace(/^./,x=>x.toUpperCase());
 const OPS=[['equals','is'],['not','is not'],['filled','is answered'],['empty','is empty']];
-const FILES_TYPES=['image','files'];
 const DRAG_SVG='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 const X_SVG='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const FORM_SVG='<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>';
@@ -113,7 +111,7 @@ async function toggleClosed(el){
 // ---- Builder ---------------------------------------------------------------------------------------
 let B=null;// {sheet, draft, saved (JSON at open), isNew, tab, conds:Set, view:'edit'|'preview', device, url}
 const dirty=()=>!!B&&JSON.stringify(B.draft)!==B.savedJSON;
-const cols=()=>B.sheet.columns.filter(askable);
+const cols=()=>{const ok=new Set(eligible('question').map(c=>c.id));return B.sheet.columns.filter(c=>askable(c)&&ok.has(c.id));};
 const col=id=>B.sheet.columns.find(c=>c.id===id);
 
 export function formBuilder(s,existing=null,{tab='questions'}={}){
@@ -122,7 +120,7 @@ export function formBuilder(s,existing=null,{tab='questions'}={}){
  const draft=existing?structuredClone(existing):{id:ctx.uid(),name:'',description:'',columnIds:defaultQuestionIds(s),requiredIds:p?[p.id]:[],conditions:{},help:{},allowFiles:false,requireFiles:false,filesLabel:'Attach files',askName:true,successMessage:base.successMessage||'Thanks — your response was recorded.',public:false,closed:false};
  for(const [k,v] of Object.entries(base))if(draft[k]===undefined)draft[k]=structuredClone(v);
  draft.items=formItems(draft,s);draft.columnIds=questionIds(draft.items);draft.requiredIds=[...(draft.requiredIds||[])];draft.conditions={...(draft.conditions||{})};draft.help={...(draft.help||{})};draft.brand={...(draft.brand||{})};
- draft.defaults={...(draft.defaults||{})};draft.notify={to:[...(draft.notify?.to||[])],includeAnswers:draft.notify?.includeAnswers!==false};
+ draft.defaults=Object.fromEntries(Object.entries(draft.defaults||{}).map(([k,v])=>[k,defaultText(v)]));draft.rowFilter=Array.isArray(draft.rowFilter)?draft.rowFilter.map(f=>({...f})):[];draft.lookupColumnIds=[...(draft.lookupColumnIds||[])];draft.notify={to:[...(draft.notify?.to||[])],includeAnswers:draft.notify?.includeAnswers!==false};
  B={sheet:s,draft,savedJSON:'',isNew:!existing,tab:['questions','settings','share'].includes(tab)?tab:'questions',conds:new Set(Object.keys(draft.conditions)),view:'edit',device:'desktop',url:location.origin+'/f/'+draft.id,busy:{}};
  B.savedJSON=JSON.stringify(draft);
  ctx.modal(existing?'Edit form':'New form','<div class="fb" id="fb-root"></div>',save,existing?'Save form':'Create form');
@@ -190,26 +188,25 @@ const opt=(v,l,sel)=>`<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</
 const colSelect=(attr,value,list,none,label)=>`<select ${attr} aria-label="${esc(label)}">${opt('',none,!value)}${list.map(c=>opt(c.id,c.name,c.id===value)).join('')}</select>`;
 const check=(key,on,label,hint='')=>`<label class="fb-check"><input type="checkbox" data-fb="${key}" ${on?'checked':''}><span>${label}${hint?`<small>${hint}</small>`:''}</span></label>`;
 function settingsTab(){
- const d=B.draft,all=cols(),text=all.filter(c=>['text','contact','longText'].includes(c.type)),files=B.sheet.columns.filter(c=>FILES_TYPES.includes(c.type)),longText=all.filter(c=>c.type==='longText');
- const defaults=Object.entries(d.defaults||{});
- const people=state()?.people||[],personName=v=>people.find(p=>p.id===v)?.name||v;
- const update=d.mode==='update',f=d.rowFilter||{};
+ const d=B.draft,people=state()?.people||[],personName=v=>people.find(p=>p.id===v)?.name||v;
+ const update=d.mode==='update',defCols=eligible('default'),defaults=Object.entries(d.defaults||{}),filters=d.rowFilter||[],filterCols=eligible('filter');
+ const filterRow=(f,i)=>`<div class="fb-cond fb-filter">${colSelect(`data-fb-filter="${i}" data-part="columnId"`,f.columnId||'',filterCols,'Choose a column…','Filter column')}<select data-fb-filter="${i}" data-part="op" aria-label="Filter condition">${FILTER_OPS.map(([v,l])=>opt(v,l,(f.op||'equals')===v)).join('')}</select>${['filled','empty'].includes(f.op)?'':`<input data-fb-filter="${i}" data-part="value" value="${esc(f.value||'')}" placeholder="value" aria-label="Filter value">`}<button type="button" class="fb-icon" data-fb-act="remove-filter" data-index="${i}" aria-label="Remove condition">${X_SVG}</button></div>`;
  return `<section class="fb-block"><h3>What a response does</h3><div class="fb-modes" role="radiogroup" aria-label="What a response does">
   <label class="fb-mode"><input type="radio" name="fb-mode" data-fb="mode" value="create" ${update?'':'checked'}><span><b>Add a new row</b><small>Requests, punch items, sign-ups.</small></span></label>
   <label class="fb-mode"><input type="radio" name="fb-mode" data-fb="mode" value="update" ${update?'checked':''}><span><b>Update an existing row</b><small>Daily progress: pick a line item, change only what’s answered.</small></span></label></div>
-  ${update?`<div class="fb-sub"><div class="fb-grid2"><label class="fb-field">Also search rows by<span class="fb-pair">${[0,1].map(k=>colSelect(`data-fb-lookup="${k}"`,(d.lookupColumnIds||[])[k]||'',all.filter(c=>c.id!==primaryColumn(B.sheet)?.id),'—',`Lookup column ${k+1}`)).join('')}</span></label>
-  <label class="fb-field">Progress log column ${colSelect('data-fb="appendColumnId"',d.appendColumnId||'',longText,'None','Progress log column')}<small class="fb-muted">Each response adds a dated line here instead of replacing it.</small></label></div>
-  <label class="fb-field">Only offer rows where</label><div class="fb-cond fb-filter">${colSelect('data-fb-filter="columnId"',f.columnId||'',all,'Any row','Filter column')}<select data-fb-filter="op" aria-label="Filter condition">${OPS.map(([v,l])=>opt(v,l,(f.op||'equals')===v)).join('')}</select>${['filled','empty'].includes(f.op)?'':`<input data-fb-filter="value" value="${esc(f.value||'')}" placeholder="value" aria-label="Filter value">`}</div></div>`:''}
+  ${update?`<div class="fb-sub"><div class="fb-grid2"><label class="fb-field">Also search rows by<span class="fb-pair">${Array.from({length:FORM_LIMITS.lookups},(_,k)=>colSelect(`data-fb-lookup="${k}"`,(d.lookupColumnIds||[])[k]||'',eligible('lookup').filter(c=>c.id!==B.sheet.columns[0]?.id),'—',`Lookup column ${k+1}`)).join('')}</span></label>
+  <label class="fb-field">Progress log column ${colSelect('data-fb="appendColumnId"',d.appendColumnId||'',eligible('append'),'None','Progress log column')}<small class="fb-muted">Each response adds a dated line here instead of replacing it.</small></label></div>
+  <label class="fb-field">Only offer rows where</label>${filters.map(filterRow).join('')||'<p class="fb-note">Every row is offered.</p>'}${filters.length<FORM_LIMITS.filters?'<button type="button" class="fb-link" data-fb-act="add-filter">+ Add a condition</button>':''}</div>`:''}
  </section>
- <section class="fb-block"><h3>Hidden values</h3><p class="fb-note">Filled in on every new row, never shown on the form — for example Status = Open.</p>
-  ${defaults.map(([id,v])=>`<div class="fb-default">${colSelect(`data-fb-default-col="${esc(id)}"`,id,all.filter(c=>c.id===id||!(id!==c.id&&c.id in d.defaults)),'Choose a column…','Column')}${defaultInput(id,v)}<button type="button" class="fb-icon" data-fb-act="remove-default" data-col="${esc(id)}" aria-label="Remove hidden value">${X_SVG}</button></div>`).join('')}
-  ${all.some(c=>!(c.id in d.defaults))?`<select data-fb-add-default aria-label="Add a hidden value"><option value="">+ Add a hidden value…</option>${all.filter(c=>!(c.id in d.defaults)).map(c=>opt(c.id,c.name,false)).join('')}</select>`:''}</section>
+ <section class="fb-block"><h3>Hidden values</h3><p class="fb-note">Filled in on every new row, never shown on the form — for example Status = Open.${update?' Not used when updating rows.':''}</p>
+  ${defaults.map(([id,v])=>`<div class="fb-default">${colSelect(`data-fb-default-col="${esc(id)}"`,id,defCols.filter(c=>c.id===id||!(c.id in d.defaults)),'Choose a column…','Column')}${defaultInput(id,v)}<button type="button" class="fb-icon" data-fb-act="remove-default" data-col="${esc(id)}" aria-label="Remove hidden value">${X_SVG}</button></div>`).join('')}
+  ${defCols.some(c=>!(c.id in d.defaults))?`<select data-fb-add-default aria-label="Add a hidden value"><option value="">+ Add a hidden value…</option>${defCols.filter(c=>!(c.id in d.defaults)).map(c=>opt(c.id,c.name,false)).join('')}</select>`:''}</section>
  <section class="fb-block"><h3>People</h3>${check('askName',d.askName!==false,'Ask for the person’s name','Signed-in people get their name filled in.')}
-  <label class="fb-field">Put the name in ${colSelect('data-fb="nameColumnId"',d.nameColumnId||'',text,'A comment on the row only','Name column')}</label></section>
- <section class="fb-block"><h3>Files &amp; photos</h3>${check('allowFiles',d.allowFiles,'Allow file and photo uploads','Phones get a large Take photo button.')}
-  ${d.allowFiles?`<div class="fb-sub">${check('requireFiles',d.requireFiles,'Require at least one file')}${check('shrinkPhotos',d.shrinkPhotos!==false,'Shrink large photos before sending','Up to 2560 px; faster on a weak signal.')}
-  <div class="fb-grid2"><label class="fb-field">Upload label<input data-fb="filesLabel" value="${esc(d.filesLabel||'Attach files')}" maxlength="80"></label><label class="fb-field">Save files in ${colSelect('data-fb="filesColumnId"',d.filesColumnId||'',files,'Row attachments','Files column')}</label>
-  <label class="fb-field">Most files per response<input type="number" min="1" max="50" data-fb="maxFiles" value="${esc(d.maxFiles??10)}"></label><label class="fb-field">Largest file (MB)<input type="number" min="1" data-fb="maxFileMB" value="${esc(d.maxFileMB??200)}"></label></div></div>`:''}</section>
+  <label class="fb-field">Put the name in ${colSelect('data-fb="nameColumnId"',d.nameColumnId||'',eligible('name'),'A comment on the row only','Name column')}</label></section>
+ <section class="fb-block"><h3>Files &amp; photos</h3>${check('allowFiles',d.allowFiles||!!d.filesColumnId,'Allow file and photo uploads','Phones get a large Take photo button.')}
+  ${d.allowFiles||d.filesColumnId?`<div class="fb-sub">${check('requireFiles',d.requireFiles,'Require at least one file')}${check('shrinkPhotos',d.shrinkPhotos!==false,'Shrink large photos before sending','Faster on a weak signal.')}
+  <div class="fb-grid2"><label class="fb-field">Upload label<input data-fb="filesLabel" value="${esc(d.filesLabel||'Attach files')}" maxlength="80"></label><label class="fb-field">Save files in ${colSelect('data-fb="filesColumnId"',d.filesColumnId||'',eligible('files'),'Row attachments only','Files column')}</label>
+  <label class="fb-field">Most files per response<input type="number" min="1" max="${FORM_LIMITS.maxFiles}" data-fb="maxFiles" value="${esc(d.maxFiles??10)}"></label><label class="fb-field">Largest file (MB)<input type="number" min="1" data-fb="maxFileMB" value="${esc(d.maxFileMB??200)}"></label>${d.shrinkPhotos!==false?`<label class="fb-field">Shrink photos to (px, longest side)<input type="number" min="${FORM_LIMITS.minPhotoPx}" max="${FORM_LIMITS.maxPhotoPx}" step="160" data-fb="photoMaxPx" value="${esc(d.photoMaxPx??2560)}"></label>`:''}</div></div>`:''}</section>
  <section class="fb-block"><h3>Email on each response</h3><div class="fb-chips">${(d.notify?.to||[]).map(v=>`<span class="fb-chip">${esc(personName(v))}<button type="button" data-fb-act="remove-notify" data-value="${esc(v)}" aria-label="Stop emailing ${esc(personName(v))}">${X_SVG}</button></span>`).join('')||'<span class="fb-muted">Nobody yet.</span>'}</div>
   <div class="fb-row"><input list="fb-people" data-fb-notify-input placeholder="Name or email address" aria-label="Add someone to email"><datalist id="fb-people">${people.map(p=>`<option value="${esc(p.name)}">${esc(p.email||'')}</option>`).join('')}</datalist><button type="button" class="secondary" data-fb-act="add-notify">Add</button></div>
   ${check('notify.includeAnswers',d.notify?.includeAnswers!==false,'Include the answers in the email')}<p class="fb-note">People can turn these emails off in their notification settings.</p></section>
@@ -231,7 +228,6 @@ const accessChoice=()=>`<div class="fb-modes" role="radiogroup" aria-label="Who 
 function shareTab(){
  const d=B.draft,url=B.url;let qr='';try{qr=qrSVG(url,{size:184,label:'QR code for '+(d.name||'this form')});}catch{}
  return `<section class="fb-block"><h3>Responses</h3><label class="fb-switch"><input type="checkbox" role="switch" data-fb="accepting" ${d.closed?'':'checked'}><span><b>${d.closed?'Closed':'Accepting responses'}</b><small>${d.closed?'The link stays and says the form isn’t accepting responses.':'Close the form to pause it without breaking its link.'}</small></span></label>
-  ${d.closed?`<label class="fb-field">Message when closed<input data-fb="closedMessage" value="${esc(d.closedMessage||'')}" maxlength="300" placeholder="${esc(closedMessage({}))}"></label>`:''}</section>
  <section class="fb-block"><h3>Link</h3><div class="fb-row fb-link-row"><input readonly value="${esc(url)}" aria-label="Form link" data-fb-select><button type="button" class="secondary" data-fb-act="copy-link">${ic('link',14)} Copy</button><button type="button" class="secondary" data-fb-act="open-link" ${B.isNew?'disabled':''}>Open</button></div>
   ${B.isNew?'<p class="fb-note">Create the form to start using this link.</p>':''}</section>
  <section class="fb-block fb-qr-block"><h3>QR code</h3><div class="fb-qr"><div class="fb-qr-code">${qr}</div><div><p class="fb-note">Print it for the site office or a door, or put it in a text. It opens this form on a phone.</p><div class="fb-row"><button type="button" class="secondary" data-fb-act="qr-png">${ic('download',14)} Download PNG</button><button type="button" class="fb-link" data-fb-act="qr-svg">SVG</button></div></div></div></section>
@@ -247,7 +243,7 @@ function previewHTML(){
  const qs=fields.map(qHTML),byId=new Map(qs.map(q=>[q.id,q.html]));
  let body='',pending=null;for(const it of d.items){if(it.type==='section'){pending=it;continue;}const h=byId.get(it.columnId);if(!h)continue;if(pending){body+=sectionHTML(pending);pending=null;}body+=h;}
  if(pending)body+=sectionHTML(pending);
- const closed=d.closed?`<div class="pv-closed"><b>Closed</b> · respondents see: ${esc(closedMessage(d))}</div>`:'';
+ const closed=d.closed?`<div class="pv-closed"><b>Closed</b> · respondents see “This form isn’t accepting responses right now.”</div>`:'';
  return `<div class="pv-head"><span>Preview</span><div class="pv-device" role="group" aria-label="Preview size">${[['desktop','Desktop'],['phone','Phone']].map(([k,l])=>`<button type="button" data-fb-act="device" data-device="${k}" aria-pressed="${B.device===k}">${l}</button>`).join('')}</div></div>
  <div class="pv-stage${B.device==='phone'?' is-phone':''}">${closed}<div class="pv-card">${cover}<div class="pv-top">${logo}<p class="pv-eyebrow">${esc(B.sheet.name)}</p><h1>${esc(d.name||'Untitled form')}</h1>${d.description?`<p class="pv-desc">${esc(d.description)}</p>`:''}</div>
  ${d.askName!==false?'<div class="pv-q"><label>Your name</label><input type="text" tabindex="-1" aria-hidden="true"></div>':''}${body||'<p class="pv-none">Add a question to see it here.</p>'}
@@ -269,12 +265,12 @@ const markDirtyPreview=()=>paintPreview();
 function setPath(key,val){const d=B.draft;if(key==='notify.includeAnswers'){d.notify.includeAnswers=val;return;}d[key]=val;}
 function onInput(e){
  if(!B||!e.target.closest('.fb'))return;const t=e.target,d=B.draft;
- if(t.matches('[data-fb]')&&!['checkbox','radio'].includes(t.type)&&t.tagName!=='SELECT'){const k=t.dataset.fb;setPath(k,t.type==='number'?(t.value===''?null:Number(t.value)):t.value);return markDirtyPreview();}
+ if(t.matches('[data-fb]')&&!['checkbox','radio'].includes(t.type)&&t.tagName!=='SELECT'){const k=t.dataset.fb;setPath(k,t.type==='number'?(t.value===''?undefined:Number(t.value)):t.value);return markDirtyPreview();}
  if(t.matches('[data-fb-help]')){const id=t.dataset.fbHelp;if(t.value.trim())d.help[id]=t.value;else delete d.help[id];return markDirtyPreview();}
  if(t.matches('[data-fb-sec]')){const it=d.items[Number(t.dataset.fbSec)];if(it){it[t.dataset.part]=t.value;markDirtyPreview();}return;}
  if(t.matches('[data-fb-cond][data-part="value"]')&&t.tagName==='INPUT'){d.conditions[t.dataset.fbCond]={...d.conditions[t.dataset.fbCond],value:t.value};return markDirtyPreview();}
  if(t.matches('[data-fb-default]')&&t.tagName==='INPUT'){d.defaults[t.dataset.fbDefault]=t.value;return;}
- if(t.matches('[data-fb-filter="value"]')){d.rowFilter={...(d.rowFilter||{}),value:t.value};return;}
+ if(t.matches('[data-fb-filter][data-part="value"]')){const f=d.rowFilter[Number(t.dataset.fbFilter)];if(f)f.value=t.value;return;}
 }
 function onChange(e){
  if(!B||!e.target.closest('.fb'))return;const t=e.target,d=B.draft;
@@ -292,9 +288,9 @@ function onChange(e){
  if(t.matches('[data-fb-add]')){if(!t.value)return;d.items.push({type:'question',columnId:t.value});sync();refresh();announce(`Added ${col(t.value)?.name||'question'}.`);focusLast();return;}
  if(t.matches('[data-fb-cond]')){const id=t.dataset.fbCond,part=t.dataset.part,k={op:'equals',value:'',...d.conditions[id]};k[part]=t.value;if(part==='columnId')k.value='';if(!k.columnId){delete d.conditions[id];}else d.conditions[id]=k;return refresh();}
  if(t.matches('[data-fb-lookup]')){const l=[...(d.lookupColumnIds||[])];l[Number(t.dataset.fbLookup)]=t.value;d.lookupColumnIds=[...new Set(l.filter(Boolean))].slice(0,2);return paintEditor();}
- if(t.matches('[data-fb-filter]')){const part=t.dataset.fbFilter,f={op:'equals',value:'',...(d.rowFilter||{})};f[part]=t.value;d.rowFilter=f.columnId?f:null;return paintEditor();}
+ if(t.matches('[data-fb-filter]')){const f=d.rowFilter[Number(t.dataset.fbFilter)];if(f){f[t.dataset.part]=t.value;if(['empty','filled'].includes(f.op))f.value='';}return paintEditor();}
  if(t.matches('[data-fb-add-default]')){if(t.value){const c=col(t.value);d.defaults[t.value]=c?.type==='checkbox'?'true':'';}return paintEditor();}
- if(t.matches('[data-fb-default-col]')){const from=t.dataset.fbDefaultCol,to=t.value;const v=d.defaults[from];delete d.defaults[from];if(to)d.defaults[to]=col(to)?.type===col(from)?.type?v:'';return paintEditor();}
+ if(t.matches('[data-fb-default-col]')){const from=t.dataset.fbDefaultCol,to=t.value;const v=d.defaults[from];delete d.defaults[from];if(to)d.defaults[to]=col(to)?.type===col(from)?.type?v:(col(to)?.type==='checkbox'?'true':'');return paintEditor();}
  if(t.matches('[data-fb-default]')){d.defaults[t.dataset.fbDefault]=t.value;return;}
 }
 function sync(){const d=B.draft;d.columnIds=questionIds(d.items);const on=new Set(d.columnIds);d.requiredIds=d.requiredIds.filter(id=>on.has(id));for(const id of Object.keys(d.conditions))if(!on.has(id))delete d.conditions[id];}
@@ -314,6 +310,8 @@ async function onClick(e){
  if(a==='pick-brand')return ctx.dialog.querySelector(`[data-fb-file="${t.dataset.kind}"]`)?.click();
  if(a==='remove-brand'){d.brand={...d.brand,[t.dataset.kind]:null};return refresh();}
  if(a==='remove-default'){delete d.defaults[t.dataset.col];return paintEditor();}
+ if(a==='add-filter'){d.rowFilter.push({columnId:'',op:'equals',value:''});return paintEditor();}
+ if(a==='remove-filter'){d.rowFilter.splice(Number(t.dataset.index),1);return paintEditor();}
  if(a==='add-notify')return addNotify();
  if(a==='remove-notify'){d.notify.to=d.notify.to.filter(v=>v!==t.dataset.value);return paintEditor();}
  if(a==='copy-link'){try{await navigator.clipboard.writeText(B.url);ctx.toast('Link copied: '+B.url);}catch{prompt('Copy this link',B.url);}return;}
@@ -399,7 +397,6 @@ function finalForm(){
  d.help=Object.fromEntries(Object.entries(d.help).filter(([id,v])=>on.has(id)&&String(v).trim()).map(([id,v])=>[id,String(v).trim().slice(0,300)]));
  d.filesLabel=String(d.filesLabel||'').trim().slice(0,80)||'Attach files';d.requireFiles=!!d.requireFiles&&!!d.allowFiles;d.askName=d.askName!==false;
  d.successMessage=String(d.successMessage||'').trim().slice(0,300);d.public=!!d.public;d.closed=!!d.closed;
- if(d.closedMessage!=null)d.closedMessage=String(d.closedMessage).trim().slice(0,300);
  for(const k of ['logo','cover'])if(!brandFile(d,k))delete d.brand[k];if(!Object.keys(d.brand).length)delete d.brand;
  return d;
 }
@@ -409,8 +406,13 @@ async function save(){
  if(!f.name)fail('questions','Give the form a name.','[data-fb="name"]');
  if(!f.columnIds.length)fail('questions','Add at least one question.','[data-fb-add]');
  const cond=conditionProblems(f,s);if(cond.length)fail('questions',cond[0]);
- const probs=settingsProblems(f,s);if(probs.length)fail('settings',probs[0]);
- const saved=normalizeSettings(f,s),label=(B.isNew?'Created form: ':'Saved form: ')+f.name,isNew=B.isNew;
+ const typed={};for(const [id,raw] of Object.entries(f.defaults||{})){if(String(raw).trim()==='')continue;const c=col(id);if(!c)continue;try{typed[id]=parseDefault(c,c.type==='checkbox'?raw==='true':raw);}catch(e){fail('settings',`Hidden value for “${c.name}”: ${e.message}`);}}
+ f.defaults=typed;f.rowFilter=(f.rowFilter||[]).filter(x=>x.columnId);f.lookupColumnIds=(f.lookupColumnIds||[]).filter(Boolean);
+ for(const k of ['nameColumnId','filesColumnId','appendColumnId'])if(!f[k])delete f[k];
+ for(const k of ['maxFiles','photoMaxPx'])if(f[k]!==undefined)f[k]=Math.round(Number(f[k]));
+ if(f.filesColumnId)f.allowFiles=true;
+ const probs=validateFormSettings(f,s);if(probs.length)fail('settings',probs[0].replace(/^Form “[^”]*”: /,''));
+ const saved={...f,...formSettings(f,{sheet:s})},label=(B.isNew?'Created form: ':'Saved form: ')+f.name,isNew=B.isNew;
  const ok=await ctx.mutate(label,n=>{const sh=n.sheets.find(x=>x.id===s.id);if(!sh)throw Error('The sheet this form belongs to no longer exists.');sh.forms||=[];const i=sh.forms.findIndex(x=>x.id===saved.id);if(i<0)sh.forms.push(saved);else sh.forms[i]=saved;});
  if(ok){if(B)B.savedJSON=JSON.stringify(B.draft);ctx.toast(isNew?`Created “${f.name}”. Share it from the Share tab or Copy link.`:`Saved “${f.name}”.`);}
  return ok;

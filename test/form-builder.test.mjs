@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {formItems,questionIds,moveItem,defaultQuestionIds,conditionProblems,responseCount,duplicateForm,withSections,brandUrl,brandHTML,assertFormOpen,closedPageHTML} from '../lib/form-layout.mjs';
+import {formItems,questionIds,moveItem,defaultQuestionIds,conditionProblems,responseCount,duplicateForm,brandUrl,brandHTML} from '../lib/form-layout.mjs';
 import {planTrash,addedIds,restoreItem,describeCount,filterTrash} from '../lib/trash-state.mjs';
 import {renderFormPage,buildSubmission} from '../lib/forms.mjs';
 import * as settings from '../lib/form-settings.mjs';
@@ -35,21 +35,17 @@ test('new forms ask only the primary column (VIEW-24); conditions must point bac
  assert.equal(copy.id,'form-9999');assert.equal(copy.name,'Report a punch item (copy 2)');assert.equal(copy.closed,false);assert.deepEqual(copy.items,s.forms[0].items);
 });
 
-test('respondent page: sections between questions, logo via the form route, escaped; closed forms', () => {
+test('respondent page (Part P renders it): sections between questions, logo via the form route, escaped; closed', () => {
  const s=sheet(),html=renderFormPage(s,s.forms[0]);
- assert.ok(html.indexOf('data-q="item"')<html.indexOf('data-section="sec-1"')&&html.indexOf('data-section="sec-1"')<html.indexOf('data-q="trade"'));
+ const sec=html.indexOf('class="form-section"');assert.ok(sec>0&&html.indexOf('data-q="item"')<sec&&sec<html.indexOf('data-q="trade"'));
  assert.match(html,new RegExp(`src="/f/form-0001\\?brand=logo&amp;v=${FILE.slice(0,8)}"`));assert.ok(!html.includes('form-cover'),'no cover set');
- assert.equal(withSections({columnIds:['a'],items:[{type:'question',columnId:'a'},{type:'section',id:'x',title:'Empty'}]},[{id:'a',html:'<A>'}]),'<A>','a trailing section without questions is left out');
- const evil={...s.forms[0],items:[{type:'section',id:'"><x',title:'<img src=x onerror=1>'},{type:'question',columnId:'item'}]};
+ const evil={...s.forms[0],items:[{type:'section',id:'x',title:'<img src=x onerror=1>'},{type:'question',columnId:'item'}]};
  assert.ok(!renderFormPage(s,evil).includes('<img src=x'));
  assert.equal(brandUrl({id:'a',brand:{logo:{fileId:'../../etc/passwd'}}},'logo'),'','only file ids');
  assert.equal(brandHTML({id:'a'}).logo,'');
- const closed={...s.forms[0],closed:true,closedMessage:'Back on Monday.'};
- const page=renderFormPage(s,closed);assert.match(page,/Back on Monday\./);assert.ok(!page.includes('id="public-form"'));assert.equal(page,closedPageHTML(s,closed));
- const st={sheets:[{...s,forms:[closed]}]};
- assert.throws(()=>buildSubmission(st,'form-0001',{answers:{item:'x'}}),e=>e.status===403&&/Back on Monday/.test(e.message));
- assert.doesNotThrow(()=>assertFormOpen({}));
- assert.ok(buildSubmission({sheets:[s]},'form-0001',{answers:{item:'Chipped tile'}}).rowId,'open forms still take responses');
+ const closed={...s.forms[0],closed:true};
+ const page=renderFormPage(s,closed);assert.match(page,/isn’t accepting responses/);assert.ok(!page.includes('id="public-form"'));assert.ok(page.includes('form-logo'),'branding on the closed page too');
+ assert.throws(()=>buildSubmission({sheets:[{...s,forms:[closed]}]},'form-0001',{answers:{item:'x'}}),e=>e.status===403);
 });
 
 test('Trash kind form: planned when deleted, restored on its sheet with the same id', () => {
@@ -70,13 +66,12 @@ test('Trash kind form: planned when deleted, restored on its sheet with the same
  const gone=structuredClone(prev);gone.sheets=[];assert.deepEqual(planTrash(prev,gone).map(x=>x.kind),['sheet']);
 });
 
-test('form settings stub: defaults, normalisation and validation (Part P replaces it at merge)', () => {
+test('builder writes settings Part P accepts (lib/form-settings.mjs)', () => {
  const s=sheet();assert.equal(settings.FORM_SETTINGS_DEFAULTS.maxFiles,10);
- const n=settings.normalizeFormSettings({mode:'odd',defaults:{trade:'Tile',nope:'x'},lookupColumnIds:['loc','due','item'],maxFiles:500},s);
- assert.equal(n.mode,'create');assert.deepEqual(n.defaults,{trade:'Tile'});assert.deepEqual(n.lookupColumnIds,['loc','due']);assert.equal(n.maxFiles,50);
- assert.deepEqual(settings.validateFormSettings({defaults:{trade:'Tile'}},s),[]);
- assert.match(settings.validateFormSettings({defaults:{trade:'Brick'}},s)[0],/Trade/);
- assert.match(settings.validateFormSettings({filesColumnId:'loc'},s)[0],/Files column/);
+ assert.deepEqual(settings.validateFormSettings({...s.forms[0],closed:false,mode:'update',lookupColumnIds:['loc'],rowFilter:[{columnId:'trade',op:'not',value:'Paint'}],defaults:{trade:'Tile'}},s),[]);
+ assert.equal(settings.parseDefault(s.columns[1],'Tile'),'Tile');assert.throws(()=>settings.parseDefault(s.columns[1],'Brick'),/options/);
+ assert.ok(settings.validateFormSettings({name:'x',items:[{type:'nope'}]},s).length,'items are checked by the server');
+ assert.deepEqual(settings.formQuestionIds(s.forms[0]),questionIds(formItems(s.forms[0],s)),'same question order as the builder');
 });
 
 test('app.js hands the builder to /form-builder.mjs with marked hook lines; served to the browser', async () => {
@@ -84,7 +79,8 @@ test('app.js hands the builder to /form-builder.mjs with marked hook lines; serv
  assert.ok(!/function formBuilder\(/.test(app)&&!/function formsPage\(/.test(app));
  assert.match(app,/import \{initFormBuilder,formsPage\} from '\/form-builder\.mjs';\/\/ v0\.16 Q/);assert.match(app,/initFormBuilder\(\{.*\}\);\/\/ v0\.16 Q/);
  const mod=await readFile(new URL('../public/form-builder.mjs',import.meta.url),'utf8');
- assert.match(mod,/import \* as formSettings from '\/lib\/form-settings\.mjs'/,'namespace import: a renamed export can never break the app');
+ const lib=await import('../lib/form-settings.mjs'),names=mod.match(/import \{([^}]+)\} from '\/lib\/form-settings\.mjs'/)[1].split(',').map(x=>x.trim());
+ for(const n of names)assert.ok(n in lib,`lib/form-settings.mjs exports ${n}`);
 });
 
 const PNG=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,13,0x49,0x48,0x44,0x52]);
@@ -101,7 +97,7 @@ test('server: brand image route, Close form, delete → Trash → restore brings
   let r=await fetch(srv.base+'/f/form-brand-1?brand=logo');assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/png');assert.match(r.headers.get('content-security-policy'),/sandbox/);assert.deepEqual(Buffer.from(await r.arrayBuffer()),PNG);
   assert.equal((await fetch(srv.base+'/f/form-brand-1?brand=cover')).status,404,'only raster images are served');
   assert.equal((await fetch(srv.base+'/f/form-brand-1?brand=../x')).status,404);
-  assert.match(await (await fetch(srv.base+'/f/form-brand-1')).text(),/data-section="a"/);
+  assert.match(await (await fetch(srv.base+'/f/form-brand-1')).text(),/class="form-section"/);
   // Close form: page says so, submissions refused.
   st=(await srv.api('GET','/api/state')).body;next=structuredClone(st.state);next.sheets[0].forms.find(f=>f.id==='form-brand-1').closed=true;
   x=await srv.api('POST','/api/patch',{revision:st.revision,patch:diffState(st.state,next),label:'close'},H);assert.equal(x.status,200,x.text);

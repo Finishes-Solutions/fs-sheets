@@ -8,7 +8,7 @@ import {openUserStore} from '../lib/users.mjs';
 import {notifySummary,readNotifyForm} from '../public/notify-settings.mjs';
 
 test('settings: defaults, lenient normalize, strict parse, kinds and pause', () => {
-  assert.deepEqual(NOTIFY_KEYS,['mention','assignment','watch','request','reminder','accessRequests']);
+  assert.deepEqual(NOTIFY_KEYS,['mention','assignment','watch','request','reminder','accessRequests','formSubmissions'/* v0.16 P */]);assert.equal(kindPref('form'),'formSubmissions');assert.equal(wantsEmail({formSubmissions:false},'form'),false);
   assert.ok(NOTIFY_KEYS.includes('accessRequests'),'Part E sends access-request emails under this key');
   assert.deepEqual(normalizeNotify(null),{...DEFAULT_NOTIFY});
   assert.deepEqual(normalizeNotify({digest:false,junk:1,mention:'yes',digestHour:30}),{...DEFAULT_NOTIFY,digest:false});
@@ -101,5 +101,5 @@ test('client helpers: summary and form reading', () => {
   assert.equal(Object.fromEntries(notifySummary({}))['Daily digest'],'At 7:00 AM (default)');
   const fd=new Map([['mention','on'],['digest','on'],['digestHour','9']]);const form={};const orig=globalThis.FormData;
   globalThis.FormData=class{constructor(){}get(k){return fd.has(k)?fd.get(k):null;}};
-  try{assert.deepEqual(readNotifyForm(form),{paused:false,digest:true,mention:true,assignment:false,watch:false,request:false,reminder:false,accessRequests:false,digestHour:9});}finally{globalThis.FormData=orig;}
+  try{assert.deepEqual(readNotifyForm(form),{paused:false,digest:true,mention:true,assignment:false,watch:false,request:false,reminder:false,accessRequests:false,formSubmissions:false/* v0.16 P */,digestHour:9});}finally{globalThis.FormData=orig;}
 });
