@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -43,7 +44,7 @@ test('form page escapes text and embeds config safely', () => {
 const lan=Object.values(os.networkInterfaces()).flat().find(a=>a&&a.family==='IPv4'&&!a.internal)?.address;
 test('public forms work from the office network without the access code; private ones do not', {skip:!lan&&'no network interface'}, async () => {
   const dir=await mkdtemp(path.join(os.tmpdir(),'forms-')),port=String(43000+Math.floor(Math.random()*900));
-  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'x.sqlite'),SHEETS_HOST:'0.0.0.0',SHEETS_ACCESS_CODE:'office-2026',SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
+  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'x.sqlite')),SHEETS_HOST:'0.0.0.0',SHEETS_ACCESS_CODE:'office-2026',SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
   try{
     await new Promise((ok,bad)=>{p.stdout.on('data',b=>{if(String(b).includes('ready'))ok();});p.on('exit',c=>bad(Error('exit '+c)));});
     const local=`http://127.0.0.1:${port}`,remote=`http://${lan}:${port}`;

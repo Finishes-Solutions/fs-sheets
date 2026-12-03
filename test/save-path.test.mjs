@@ -1,3 +1,4 @@
+import {pgEnv,openTestDb} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -10,7 +11,7 @@ import {once} from 'node:events';
 // These checks pin the observable contract: same data, same history, same safeguards.
 test('optimized saves: responses match fresh reads; column insert persists with undo/redo across restart; stale saves rejected',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-save-')),port=String(40000+Math.floor(Math.random()*4000));let proc;
- const start=async()=>{proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'db.sqlite')},stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready'))resolve();});proc.on('exit',c=>reject(Error('Server exited '+c)));});};
+ const start=async()=>{proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'db.sqlite'))},stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready'))resolve();});proc.on('exit',c=>reject(Error('Server exited '+c)));});};
  const stop=async()=>{proc.kill('SIGTERM');await once(proc,'exit');};
  const get=()=>fetch(`http://127.0.0.1:${port}/api/state`).then(r=>r.json());
  const post=async(route,body)=>{const r=await fetch(`http://127.0.0.1:${port}/api/${route}`,{method:'POST',headers:{'Content-Type':'application/json','X-Sheets-Client':'save-test'},body:JSON.stringify(body)});const text=await r.text();return {status:r.status,...JSON.parse(text)};};
@@ -38,9 +39,8 @@ test('optimized saves: responses match fresh reads; column insert persists with 
 
 test('patch saves: small responses, stale-tab merges, conflicts, patch-based undo/redo and legacy snapshots',async()=>{
  const {diffState,applyPatch}=await import('../lib/state-patch.mjs');
- const {DatabaseSync}=await import('node:sqlite');
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-patch-')),port=String(44000+Math.floor(Math.random()*4000)),dbFile=path.join(dir,'db.sqlite');let proc;
- const start=async()=>{proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:dbFile},stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready'))resolve();});proc.on('exit',c=>reject(Error('Server exited '+c)));});};
+ const start=async()=>{proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(dbFile)},stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready'))resolve();});proc.on('exit',c=>reject(Error('Server exited '+c)));});};
  const stop=async()=>{proc.kill('SIGTERM');await once(proc,'exit');};
  const get=()=>fetch(`http://127.0.0.1:${port}/api/state`).then(r=>r.json());
  const post=async(route,body,client='tab-a')=>{const r=await fetch(`http://127.0.0.1:${port}/api/${route}`,{method:'POST',headers:{'Content-Type':'application/json','X-Sheets-Client':client},body:JSON.stringify(body)});const text=await r.text();return {status:r.status,bytes:text.length,...JSON.parse(text)};};
@@ -69,8 +69,8 @@ test('patch saves: small responses, stale-tab merges, conflicts, patch-based und
   const legacy=clone((await get()).state);legacy.sheets[0].name='Legacy name';
   // history rows are reverse patches, not 30 MB snapshots
   await stop();
-  {const db=new DatabaseSync(dbFile);const rows=db.prepare('SELECT kind,length(body) n FROM history ORDER BY id').all();assert.deepEqual(rows.map(x=>x.kind),['patch','patch']);assert.ok(rows.every(x=>x.n<5000));
-   db.prepare("INSERT INTO history(body,created_at,client_id,kind) VALUES (?,?,?,'state')").run(JSON.stringify(legacy),new Date().toISOString(),'tab-a');db.close();}
+  {const db=await openTestDb(dbFile);const rows=await db.all('SELECT kind,length(body) n FROM history ORDER BY id');assert.deepEqual(rows.map(x=>x.kind),['patch','patch']);assert.ok(rows.every(x=>x.n<5000));
+   await db.run("INSERT INTO history(body,created_at,client_id,kind) VALUES (?,?,?,'state')",[JSON.stringify(legacy),new Date().toISOString(),'tab-a']);await db.close();}
   await start();
   // undo the legacy snapshot (top of stack), then redo it via the reverse patch written on undo
   let cur=await get();r=await post('undo',{revision:cur.revision});assert.equal(r.status,200);assert.equal(r.state.sheets[0].name,'Legacy name');

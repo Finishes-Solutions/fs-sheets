@@ -5,15 +5,21 @@
   "type": "module",
   "description": "A local workspace for sheets, projects, and operations",
   "scripts": {
-    "start": "node server.mjs",
-    "dev": "node --watch server.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "dev": "node --env-file-if-exists=.env --watch server.mjs",
     "test": "node --test",
-    "office": "node scripts/start-office.mjs"
+    "office": "node --env-file-if-exists=.env scripts/start-office.mjs",
+    "db:up": "docker compose up -d db",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "import-sqlite": "node --env-file-if-exists=.env scripts/import-sqlite.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/backup.mjs --restore"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
-    "pdfkit": "^0.20.2"
+    "pdfkit": "^0.20.2",
+    "pg": "^8.23.1"
   }
 }

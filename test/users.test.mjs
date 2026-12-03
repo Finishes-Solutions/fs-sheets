@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
-import {createUserStore,hashPassword,verifyPassword,readCookie,sessionCookie,clearSessionCookie,matchPerson,upsertPerson,setAuditHook,cleanName} from '../lib/users.mjs';
+import {testDb} from './helpers/pg.mjs';// v0.15 J: a real Postgres database per store
+import {openUserStore,hashPassword,verifyPassword,readCookie,sessionCookie,clearSessionCookie,matchPerson,upsertPerson,setAuditHook,cleanName} from '../lib/users.mjs';
 
-const store=(opts={})=>{const db=new DatabaseSync(':memory:');return {db,users:createUserStore(db,opts)};};
+const store=async(opts={})=>{const db=await testDb();return {db,users:await openUserStore(db,opts)};};
 const audit=()=>{const log=[];setAuditHook(e=>log.push(e));return log;};
 
 test('passwords are salted scrypt hashes and verify in constant time',async()=>{
@@ -20,7 +20,7 @@ test('cookies: HttpOnly, SameSite=Lax, Path=/, 30 days; parsing',()=>{
 });
 
 test('setup creates the first admin once; login, sessions and logout',async()=>{
- const log=audit();const {db,users}=store();
+ const log=audit();const {db,users}=await store();
  assert.equal(users.usersExist(),false);
  await assert.rejects(users.setup({name:'Ada',email:'not-an-email',password:'password1'}),/valid email/);
  const ada=await users.setup({name:'Ada',email:'Ada@Example.com',password:'password1'});
@@ -29,27 +29,27 @@ test('setup creates the first admin once; login, sessions and logout',async()=>{
  await assert.rejects(users.login({email:'ada@example.com',password:'nope',ip:'1.1.1.1'}),e=>e.status===401);
  await assert.rejects(users.login({email:'nobody@example.com',password:'nope',ip:'1.1.1.1'}),e=>e.status===401);
  const {user,token}=await users.login({email:'ADA@example.com',password:'password1',ip:'1.1.1.1',userAgent:'test'});
- assert.equal(user.id,ada.id);assert.equal(users.session(token).user.email,'Ada@Example.com');
+ assert.equal(user.id,ada.id);assert.equal((await users.session(token)).user.email,'Ada@Example.com');
  // Only the token's hash is stored.
- const row=db.prepare('SELECT * FROM sessions').get();assert.notEqual(row.id,token);assert.equal(row.id.length,64);assert.equal(row.user_agent,'test');
- assert.equal(users.session('forged'),null);assert.equal(users.session(''),null);
- users.logout(token);assert.equal(users.session(token),null);
+ const row=await db.get('SELECT * FROM sessions');assert.notEqual(row.id,token);assert.equal(row.id.length,64);assert.equal(row.user_agent,'test');
+ assert.equal(await users.session('forged'),null);assert.equal(await users.session(''),null);
+ await users.logout(token);assert.equal(await users.session(token),null);
  assert.deepEqual(log.map(e=>e.action),['user.create','auth.login_failed','auth.login_failed','auth.login','auth.logout']);
  assert.ok(log.every(e=>e.at&&e.entityType==='user'));assert.ok(!JSON.stringify(log).includes('password1'),'audit never contains passwords');
  setAuditHook(null);
 });
 
 test('sessions expire after 30 days unless used, and slide when used',async()=>{
- let t=Date.parse('2026-01-01T00:00:00Z');const {users}=store({now:()=>t});
+ let t=Date.parse('2026-01-01T00:00:00Z');const {users}=await store({now:()=>t});
  await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
  const {token}=await users.login({email:'ada@example.com',password:'password1'});
- t+=20*86400000;const s=users.session(token);assert.ok(s);assert.equal(s.refreshed,true);
- t+=25*86400000;assert.ok(users.session(token),'still valid 45 days after login because it was used at day 20');
- t+=31*86400000;assert.equal(users.session(token),null);
+ t+=20*86400000;const s=await users.session(token);assert.ok(s);assert.equal(s.refreshed,true);
+ t+=25*86400000;assert.ok(await users.session(token),'still valid 45 days after login because it was used at day 20');
+ t+=31*86400000;assert.equal(await users.session(token),null);
 });
 
 test('login is rate limited per email and address',async()=>{
- let t=0;const {users}=store({now:()=>t});await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
+ let t=0;const {users}=await store({now:()=>t});await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
  for(let i=0;i<5;i++)await assert.rejects(users.login({email:'ada@example.com',password:'bad',ip:'9.9.9.9'}),e=>e.status===401);
  await assert.rejects(users.login({email:'ada@example.com',password:'password1',ip:'9.9.9.9'}),e=>e.status===429&&e.retryAfter>0);
  assert.ok(await users.login({email:'ada@example.com',password:'password1',ip:'8.8.8.8'}),'other addresses unaffected');
@@ -57,7 +57,7 @@ test('login is rate limited per email and address',async()=>{
 });
 
 test('admins create and update users; last admin and deactivation rules',async()=>{
- const log=audit();const {users}=store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
+ const log=audit();const {users}=await store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
  const people=[{id:'p-bob',name:'Bob',email:'bob@example.com'},{id:'p-cy',name:'Cy'}];
  const bob=await users.create({name:'Bob',email:'bob@example.com',password:'password2'},{by:ada,people});
  assert.equal(bob.id,'p-bob','keeps the People id (matched by email)');assert.equal(bob.provider,'password');assert.equal(bob.active,true);
@@ -72,8 +72,8 @@ test('admins create and update users; last admin and deactivation rules',async()
  let r=await users.update(bob.id,{isAdmin:true},{by:ada});assert.equal(r.user.isAdmin,true);
  r=await users.update(ada.id,{isAdmin:false},{by:ada});assert.equal(r.user.isAdmin,false,'fine once another admin exists');
  r=await users.update(bob.id,{name:'Robert',email:'robert@example.com'},{by:ada});assert.deepEqual(r.changed,['name','email']);
- assert.equal(users.session(token).user.name,'Robert');
- r=await users.update(bob.id,{password:'newpassword'},{by:ada});assert.equal(users.session(token),null,'password reset ends sessions');
+ assert.equal((await users.session(token)).user.name,'Robert');
+ r=await users.update(bob.id,{password:'newpassword'},{by:ada});assert.equal(await users.session(token),null,'password reset ends sessions');
  await users.login({email:'robert@example.com',password:'newpassword'});
  await users.update(cy.id,{active:false},{by:ada});await assert.rejects(users.login({email:'cy@example.com',password:'password3'}),e=>e.status===403);
  assert.equal(users.list().length,3);assert.equal(users.directory().length,2,'directory lists active users');
@@ -82,36 +82,36 @@ test('admins create and update users; last admin and deactivation rules',async()
 });
 
 test('own password change keeps the current session and ends the others',async()=>{
- const {users}=store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
+ const {users}=await store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
  const a=(await users.login({email:'ada@example.com',password:'password1'})).token,b=(await users.login({email:'ada@example.com',password:'password1'})).token;
  await assert.rejects(users.changePassword(ada.id,'wrong','password2'),/current password/);
  await assert.rejects(users.changePassword(ada.id,'password1','short'),/at least 8/);
  await users.changePassword(ada.id,'password1','password2',{keepToken:a});
- assert.ok(users.session(a));assert.equal(users.session(b),null);
+ assert.ok(await users.session(a));assert.equal(await users.session(b),null);
  await assert.rejects(users.login({email:'ada@example.com',password:'password1'}),e=>e.status===401);
 });
 
 test('shares: set, change, remove, list, validation and audit',async()=>{
- const log=audit();const {users}=store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
+ const log=audit();const {users}=await store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
  const bob=await users.create({name:'Bob',email:'bob@example.com',password:'password2'});
- assert.throws(()=>users.setShare({userId:bob.id,resourceType:'folder',resourceId:'x',role:'viewer'}),/workspace or a sheet/);
- assert.throws(()=>users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'god'}),/Choose a role/);
- assert.throws(()=>users.setShare({userId:'nobody',resourceType:'sheet',resourceId:'s1',role:'viewer'}),e=>e.status===404);
- const s=users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'viewer',by:ada});
+ await assert.rejects(users.setShare({userId:bob.id,resourceType:'folder',resourceId:'x',role:'viewer'}),/workspace or a sheet/);
+ await assert.rejects(users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'god'}),/Choose a role/);
+ await assert.rejects(users.setShare({userId:'nobody',resourceType:'sheet',resourceId:'s1',role:'viewer'}),e=>e.status===404);
+ const s=await users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'viewer',by:ada});
  assert.deepEqual({...s,createdAt:'x'},{userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'viewer',createdAt:'x',createdBy:ada.id});
- users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'editor',by:ada});users.setShare({userId:bob.id,resourceType:'workspace',resourceId:'w1',role:'commenter',by:ada});
+ await users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'editor',by:ada});await users.setShare({userId:bob.id,resourceType:'workspace',resourceId:'w1',role:'commenter',by:ada});
  assert.deepEqual(users.sharesFor(bob.id).map(x=>x.role).sort(),['commenter','editor']);
  assert.equal(users.listShares({resourceType:'sheet',resourceId:'s1'}).length,1);
- assert.equal(users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:null,by:ada}),null);assert.equal(users.sharesFor(bob.id).length,1);
+ assert.equal(await users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:null,by:ada}),null);assert.equal(users.sharesFor(bob.id).length,1);
  assert.deepEqual(log.filter(e=>e.action.startsWith('share.')).map(e=>[e.action,e.after??e.before]),[['share.set','viewer'],['share.set','editor'],['share.set','commenter'],['share.remove','editor']]);
  setAuditHook(null);
 });
 
 test('SSO extension point signs in existing accounts of that provider only',async()=>{
- const {db,users}=store();await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
- assert.throws(()=>users.signInExternal({provider:'microsoft',email:'ada@example.com'}),e=>e.status===403);
- db.prepare("UPDATE users SET provider='microsoft', password_hash=NULL").run();
- const {token}=users.signInExternal({provider:'microsoft',email:'ADA@example.com'});assert.ok(users.session(token));
+ const {db,users}=await store();await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
+ await assert.rejects(users.signInExternal({provider:'microsoft',email:'ada@example.com'}),e=>e.status===403);
+ await db.run("UPDATE users SET provider='microsoft', password_hash=NULL");await users.load();
+ const {token}=await users.signInExternal({provider:'microsoft',email:'ADA@example.com'});assert.ok(await users.session(token));
  await assert.rejects(users.login({email:'ada@example.com',password:'password1'}),e=>e.status===401,'no password sign-in for SSO accounts');
 });
 

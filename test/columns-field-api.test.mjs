@@ -1,9 +1,10 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';import {mkdtemp,rm} from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import {once} from 'node:events';
 
 test('field columns through the server: modules served, photos and signatures saved, signatures locked',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-field-')),port=String(40000+Math.floor(Math.random()*4000));
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'db.sqlite')},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'db.sqlite'))},stdio:['ignore','pipe','pipe']});
  await new Promise((resolve,reject)=>{proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready'))resolve();});proc.on('exit',c=>reject(Error('Server exited '+c)));});
  const base=`http://127.0.0.1:${port}`,get=()=>fetch(base+'/api/state').then(r=>r.json());
  const save=async(state,revision,label)=>{const r=await fetch(base+'/api/state',{method:'POST',headers:{'Content-Type':'application/json','X-Sheets-Client':'field-test'},body:JSON.stringify({state,revision,label})});return {status:r.status,...await r.json()};};

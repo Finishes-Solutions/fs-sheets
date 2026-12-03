@@ -1,0 +1,13 @@
+# Live-reload development in Docker: the repo is mounted over the image's app folder and the server
+# restarts when a server file changes (node --watch). Use only on top of compose.yaml:
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+# (Or run the app on this computer instead: docker compose up -d db, then npm run dev; see README.)
+services:
+  app:
+    environment:
+      NODE_ENV: development
+    command: ["node", "--watch", "server.mjs"]
+    volumes:
+      - .:/app
+      # Keep the image's node_modules (built for Linux) instead of this computer's.
+      - /app/node_modules

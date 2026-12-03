@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';import path from 'node:path';import os from 'node:os';
 import {mergeImportedSheets,prepareLocalUpdate} from '../scripts/prepare-local-update.mjs';
-import {readStored} from '../lib/store.mjs';
+import {readStored} from '../lib/sqlite-legacy.mjs';
 const original={workspaces:[{id:'local',name:'Local work'}],sheets:[{id:'local-sheet',workspaceId:'local',name:'My edits',rows:[{cells:{title:'Keep this'}}]}],activity:[]};
 const bundle={workspace:{id:'imports',name:'Imported Smartsheet exports'},sheets:[{id:'incoming',name:'Imported schedule',workspaceId:'imports',source:{sha256:'123'},columns:[{id:'c',formula:'=1+2'}],rows:[{id:'r',cells:{c:3},importStyleIds:[1],comments:[{text:'Keep comment'}]}]}]};
 test('additive transfer preserves local edits, formulas and styles and is idempotent',()=>{const result=mergeImportedSheets(original,bundle);assert.deepEqual(result.state.sheets[0],original.sheets[0]);assert.deepEqual(result.state.sheets[1],{...bundle.sheets[0],folderId:null});assert.equal(result.added.length,1);assert.equal(original.sheets.length,1);assert.equal(mergeImportedSheets(result.state,bundle).added.length,0);});

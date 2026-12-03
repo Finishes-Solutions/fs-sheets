@@ -1,16 +1,16 @@
 // v0.14 access: groups store, group shares in effective roles, the access matrix and hidden-sheet references.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
-import {createUserStore,setAuditHook} from '../lib/users.mjs';
-import {createGroupStore} from '../lib/groups.mjs';
+import {testDb} from './helpers/pg.mjs';// v0.15 J
+import {openUserStore,setAuditHook} from '../lib/users.mjs';
+import {openGroupStore} from '../lib/groups.mjs';
 import {createPermissions,buildAccess,roleFor} from '../lib/permissions.mjs';
 import {accessMatrix,matrixCSV,visibleRoles,hiddenSheetRefs,formulaSheetNames} from '../lib/access-model.mjs';
 import {createCalculator,setHiddenSheetCheck,NO_ACCESS} from '../lib/formulas.mjs';
 
 const audit=()=>{const log=[];setAuditHook(e=>log.push(e));return log;};
 async function world(){
- const db=new DatabaseSync(':memory:'),users=createUserStore(db),groups=createGroupStore(db,{getUser:users.getUser});
+ const db=await testDb(),users=await openUserStore(db),groups=await openGroupStore(db,{getUser:users.getUser,shares:users.shares});
  const ada=await users.create({name:'Ada',email:'ada@x.co',password:'password123',isAdmin:true});
  const bob=await users.create({name:'Bob',email:'bob@x.co',password:'password123'});
  const cy=await users.create({name:'Cy',email:'cy@x.co',password:'password123'});
@@ -20,15 +20,15 @@ const st={workspaces:[{id:'w1',name:'Ops'},{id:'w2',name:'Finance'}],sheets:[{id
 
 test('groups: create, rename, members, delete; names are unique; every change is audited',async()=>{
  const {groups,bob,cy,ada}=await world(),log=audit();
- const g=groups.create({name:' Estimators ',description:'Bid team',memberIds:[bob.id]},{by:ada});
+ const g=await groups.create({name:' Estimators ',description:'Bid team',memberIds:[bob.id]},{by:ada});
  assert.equal(g.name,'Estimators');assert.match(g.id,/^grp_/);assert.deepEqual(g.memberIds,[bob.id]);
- assert.throws(()=>groups.create({name:'estimators'}),/already exists/);assert.throws(()=>groups.create({name:''}),/group name/);
- assert.throws(()=>groups.create({name:'X',memberIds:['nobody']}),/User not found/);
- let r=groups.update(g.id,{name:'Estimating',addUserIds:[cy.id],removeUserIds:[bob.id]},{by:ada});
+ await assert.rejects(groups.create({name:'estimators'}),/already exists/);await assert.rejects(groups.create({name:''}),/group name/);
+ await assert.rejects(groups.create({name:'X',memberIds:['nobody']}),/User not found/);
+ let r=await groups.update(g.id,{name:'Estimating',addUserIds:[cy.id],removeUserIds:[bob.id]},{by:ada});
  assert.equal(r.group.name,'Estimating');assert.deepEqual(r.group.memberIds,[cy.id]);assert.deepEqual(r.affectedUserIds.sort(),[bob.id,cy.id].sort());
  assert.deepEqual(groups.groupsOf(cy.id).map(x=>x.name),['Estimating']);assert.deepEqual(groups.directory()[0],{id:g.id,name:'Estimating',description:'Bid team',memberCount:1});
- groups.setShare({groupId:g.id,resourceType:'workspace',resourceId:'w1',role:'editor',by:ada});
- r=groups.update(g.id,{delete:true},{by:ada});assert.equal(r.deleted,true);assert.deepEqual(r.affectedUserIds,[cy.id]);
+ await groups.setShare({groupId:g.id,resourceType:'workspace',resourceId:'w1',role:'editor',by:ada});
+ r=await groups.update(g.id,{delete:true},{by:ada});assert.equal(r.deleted,true);assert.deepEqual(r.affectedUserIds,[cy.id]);
  assert.equal(groups.list().length,0);assert.deepEqual(groups.listShares(),[],'a deleted group’s shares go too');assert.deepEqual(groups.sharesFor(cy.id),[]);
  const actions=log.map(e=>e.action);for(const a of ['group.create','group.member_add','group.update','group.member_remove','group.delete','share.set'])assert.ok(actions.includes(a),a);
  assert.ok(log.every(e=>e.entityType!=='group'||e.userName==='Ada'));
@@ -36,27 +36,27 @@ test('groups: create, rename, members, delete; names are unique; every change is
 
 test('a group share applies to every member; the effective role is the highest of user and group shares',async()=>{
  const {users,groups,bob,cy,ada}=await world();audit();
- const g=groups.create({name:'Finance team',memberIds:[bob.id,cy.id]},{by:ada});
- groups.setShare({groupId:g.id,resourceType:'workspace',resourceId:'w2',role:'viewer',by:ada});
- groups.setShare({groupId:g.id,resourceType:'sheet',resourceId:'s3',role:'editor',by:ada});
- users.setShare({userId:bob.id,resourceType:'workspace',resourceId:'w2',role:'admin',by:ada});
+ const g=await groups.create({name:'Finance team',memberIds:[bob.id,cy.id]},{by:ada});
+ await groups.setShare({groupId:g.id,resourceType:'workspace',resourceId:'w2',role:'viewer',by:ada});
+ await groups.setShare({groupId:g.id,resourceType:'sheet',resourceId:'s3',role:'editor',by:ada});
+ await users.setShare({userId:bob.id,resourceType:'workspace',resourceId:'w2',role:'admin',by:ada});
  assert.deepEqual(users.listShares({resourceType:'workspace',resourceId:'w2'}).map(s=>s.userId),[bob.id],'user share lists never include group rows');
  assert.deepEqual(groups.listShares({resourceType:'workspace',resourceId:'w2'}).map(s=>[s.groupName,s.role]),[['Finance team','viewer']]);
  const perms=createPermissions({sharesFor:id=>[...users.sharesFor(id),...groups.sharesFor(id)],getUser:users.get,getState:()=>st});
  assert.equal(perms.effectiveRole(cy.id,{sheetId:'s2'}),'viewer');assert.equal(perms.effectiveRole(cy.id,{sheetId:'s3'}),'editor');
  assert.equal(perms.effectiveRole(bob.id,{sheetId:'s3'}),'admin');assert.equal(perms.effectiveRole(cy.id,{sheetId:'s1'}),null);
- groups.update(g.id,{removeUserIds:[cy.id]});assert.equal(perms.effectiveRole(cy.id,{sheetId:'s3'}),null,'leaving the group removes the access');
- groups.setShare({groupId:g.id,resourceType:'sheet',resourceId:'s3',role:null});assert.equal(groups.getShare(g.id,'sheet','s3'),null);
- assert.throws(()=>groups.setShare({groupId:g.id,resourceType:'sheet',resourceId:'s3',role:'boss'}),/Choose a role/);
- assert.throws(()=>groups.setShare({groupId:'nope',resourceType:'sheet',resourceId:'s3',role:'viewer'}),/Group not found/);
+ await groups.update(g.id,{removeUserIds:[cy.id]});assert.equal(perms.effectiveRole(cy.id,{sheetId:'s3'}),null,'leaving the group removes the access');
+ await groups.setShare({groupId:g.id,resourceType:'sheet',resourceId:'s3',role:null});assert.equal(groups.getShare(g.id,'sheet','s3'),null);
+ await assert.rejects(groups.setShare({groupId:g.id,resourceType:'sheet',resourceId:'s3',role:'boss'}),/Choose a role/);
+ await assert.rejects(groups.setShare({groupId:'nope',resourceType:'sheet',resourceId:'s3',role:'viewer'}),/Group not found/);
 });
 
 test('access matrix: effective role and its source (direct, group, workspace, admin) and CSV export',async()=>{
  const {users,groups,bob,cy,ada}=await world();audit();
- const g=groups.create({name:'Field',memberIds:[cy.id]});
- groups.setShare({groupId:g.id,resourceType:'workspace',resourceId:'w1',role:'commenter'});
- users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s2',role:'editor'});
- users.setShare({userId:cy.id,resourceType:'sheet',resourceId:'s1',role:'editor'});
+ const g=await groups.create({name:'Field',memberIds:[cy.id]});
+ await groups.setShare({groupId:g.id,resourceType:'workspace',resourceId:'w1',role:'commenter'});
+ await users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s2',role:'editor'});
+ await users.setShare({userId:cy.id,resourceType:'sheet',resourceId:'s1',role:'editor'});
  const m=accessMatrix({state:st,users:users.list(),userShares:users.listShares(),groupShares:groups.listShares(),memberships:groups.memberships()});
  const cell=(u,t,id)=>m.cells.find(c=>c.userId===u&&c.resourceType===t&&c.resourceId===id);
  assert.deepEqual([m.workspaces.length,m.sheets.length,m.users.length],[2,3,3]);
@@ -65,7 +65,7 @@ test('access matrix: effective role and its source (direct, group, workspace, ad
  assert.equal(cell(bob.id,'workspace','w2'),undefined,'a sheet share does not open the workspace');
  assert.deepEqual([cell(cy.id,'workspace','w1').via,cell(cy.id,'workspace','w1').label,cell(cy.id,'workspace','w1').groupId],['group','Group: Field',g.id]);
  assert.deepEqual([cell(cy.id,'sheet','s1').role,cell(cy.id,'sheet','s1').via],['editor','direct'],'a higher sheet role wins');
- users.setShare({userId:cy.id,resourceType:'sheet',resourceId:'s1',role:null});
+ await users.setShare({userId:cy.id,resourceType:'sheet',resourceId:'s1',role:null});
  const m2=accessMatrix({state:{...st,sheets:[...st.sheets,{id:'s4',name:'Log',workspaceId:'w1'}]},users:users.list(),userShares:users.listShares(),groupShares:groups.listShares(),memberships:groups.memberships()});
  const c4=m2.cells.find(c=>c.userId===cy.id&&c.resourceId==='s4');assert.deepEqual([c4.role,c4.via,c4.label],['commenter','workspace','Workspace (group: Field)']);
  const csv=matrixCSV(m2);assert.match(csv,/^User,Email,System admin,Active,Type,Workspace,Sheet,Role,Via\r\n/);

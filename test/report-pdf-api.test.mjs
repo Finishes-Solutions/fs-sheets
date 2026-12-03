@@ -1,7 +1,8 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {once} from 'node:events';import {mkdtemp,rm} from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import net from 'node:net';
 test('report PDF endpoint uses current formulas, rejects stale snapshots and never writes the project',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-pdf-api-')),probe=net.createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
- const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),DB_PATH:path.join(dir,'test.sqlite')},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),...pgEnv(path.join(dir,'test.sqlite'))},stdio:['ignore','pipe','pipe']});
  await new Promise((resolve,reject)=>{let error='';child.stderr.on('data',b=>error+=b);child.stdout.on('data',b=>{if(String(b).includes('ready'))resolve();});child.once('exit',code=>reject(Error(code+' '+error)));});
  try{
   const base='http://127.0.0.1:'+port,before=await fetch(base+'/api/state').then(r=>r.json()),sheet=before.state.sheets[0],report={name:'Résumé — Project review',sheetIds:[sheet.id],columns:['$task','Budget','Remaining'],filters:[{column:'Budget',operator:'gt',value:0}],groupBy:'Status',sortBy:'Budget',leafOnly:true};

@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 // v0.14 Part H: rollup, quantity, dropdown-from-another-sheet and approval columns.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -134,7 +135,7 @@ test('reports, CSV and Excel export keep units, statuses and rollups',()=>{
 // ---- Server round trip ----
 async function startServer(){
  const dir=await mkdtemp(path.join(os.tmpdir(),'fs-columns-data-'));const port=String(45000+Math.floor(Math.random()*999));
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'test.sqlite'),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'test.sqlite')),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready')){clearTimeout(timer);resolve();}});proc.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code));});});
  return {url:`http://127.0.0.1:${port}`,stop:async()=>{proc.kill();await rm(dir,{recursive:true,force:true});}};
 }

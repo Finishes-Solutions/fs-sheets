@@ -1,10 +1,10 @@
 // v0.14 notify: per-user notification settings (pure helpers, the notify pipeline and the user store).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
+import {testDb} from './helpers/pg.mjs';// v0.15 J
 import {DEFAULT_NOTIFY,NOTIFY_KEYS,normalizeNotify,parseNotify,wantsEmail,wantsDigest,digestHourOf,kindPref} from '../lib/notify-prefs.mjs';
 import {collectAssignments,dueDigests,emailsForItems,digestFor,prefsFor} from '../lib/notify.mjs';
-import {createUserStore} from '../lib/users.mjs';
+import {openUserStore} from '../lib/users.mjs';
 import {notifySummary,readNotifyForm} from '../public/notify-settings.mjs';
 
 test('settings: defaults, lenient normalize, strict parse, kinds and pause', () => {
@@ -64,19 +64,19 @@ test('digests go out once a day, at each person\'s own hour', () => {
 });
 
 test('user store: notify_prefs column, seeded from People, set with audit, admin view; account rules', async () => {
-  const db=new DatabaseSync(':memory:');const events=[];let t=Date.parse('2026-01-01T09:00:00Z');
-  const users=createUserStore(db,{now:()=>t});const {setAuditHook}=await import('../lib/users.mjs');setAuditHook(e=>events.push(e));
+  const db=await testDb();const events=[];let t=Date.parse('2026-01-01T09:00:00Z');
+  const users=await openUserStore(db,{now:()=>t});const {setAuditHook}=await import('../lib/users.mjs');setAuditHook(e=>events.push(e));
   try{
     const admin=await users.setup({name:'Ada',email:'ada@example.com',password:'password-ada'});
     assert.equal(users.storedNotify(admin.id),null);assert.deepEqual(users.getNotify(admin.id,{watch:false}),{...DEFAULT_NOTIFY,watch:false},'falls back to the People entry');
     const bob=await users.create({name:'Bob',email:'bob@example.com',password:'password-bob'},{by:admin,people:[{id:'pb',name:'Bob',email:'bob@example.com',notify:{digest:false}}]});
     assert.equal(bob.id,'pb');assert.deepEqual(bob.notify,{...DEFAULT_NOTIFY,digest:false},'People choices carried onto the account');
-    const next=users.setNotify(bob.id,{paused:true,digestHour:5},{by:{id:bob.id,name:'Bob'}});
+    const next=await users.setNotify(bob.id,{paused:true,digestHour:5},{by:{id:bob.id,name:'Bob'}});
     assert.equal(next.paused,true);assert.equal(next.digest,false);assert.equal(next.digestHour,5);
     assert.deepEqual(users.list().find(u=>u.id===bob.id).notify,next);
     const ev=events.find(e=>e.action==='user.notify_update');assert.ok(ev);assert.deepEqual(ev.details.fields.sort(),['digestHour','paused']);
     assert.deepEqual(users.withStoredNotify().map(x=>x.id),['pb']);
-    assert.throws(()=>users.setNotify(bob.id,{digestHour:-1}),/0 to 23/);
+    await assert.rejects(users.setNotify(bob.id,{digestHour:-1}),/0 to 23/);
     // Rate limit: whitespace and case don't give extra tries; a good sign-in clears the count.
     for(let i=0;i<4;i++)await assert.rejects(users.login({email:'bob@example.com',password:'x',ip:'1'}),/Wrong/);
     await users.login({email:'bob@example.com',password:'password-bob',ip:'1'});
@@ -89,9 +89,9 @@ test('user store: notify_prefs column, seeded from People, set with audit, admin
     await assert.rejects(users.update(admin.id,{active:false},{by:admin}),e=>e.status===409);
     const a1=(await users.login({email:'ada@example.com',password:'password-ada',ip:'2'})).token,a2=(await users.login({email:'ada@example.com',password:'password-ada',ip:'3'})).token;
     await users.update(admin.id,{password:'new-password-ada'},{by:admin,keepToken:a1});
-    assert.ok(users.session(a1));assert.equal(users.session(a2),null);
+    assert.ok(await users.session(a1));assert.equal(await users.session(a2),null);
     const b1=(await users.login({email:'bob@example.com',password:'password-bob',ip:'4'})).token;
-    await users.update(bob.id,{password:'reset-password'},{by:admin,keepToken:a1});assert.equal(users.session(b1),null,'a reset signs them out everywhere');
+    await users.update(bob.id,{password:'reset-password'},{by:admin,keepToken:a1});assert.equal(await users.session(b1),null,'a reset signs them out everywhere');
   }finally{setAuditHook(null);}
 });
 

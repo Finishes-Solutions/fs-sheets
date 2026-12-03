@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 // v0.14 access: groups, group shares, access overview, request access, #NO ACCESS refs and stale-share clean-up, end to end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ function cloneSheet(sh,{workspaceId,name}){
 
 test('groups, access overview, request access and hidden references are enforced by the server',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'fs-access-test-'));const port=String(45000+Math.floor(Math.random()*1000));
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'test.sqlite'),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'test.sqlite')),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
  let stderr='';proc.stderr.on('data',b=>stderr+=b);
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready')){clearTimeout(timer);resolve();}});proc.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code+' '+stderr));});});
  const url=`http://127.0.0.1:${port}`;

@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -7,7 +8,7 @@ import path from 'node:path';
 import {once} from 'node:events';
 test('API persists, applies rules, prevents stale writes, and restores undo',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'fs-sheet-test-'));const port=String(24000+Math.floor(Math.random()*12000));
- const start=()=>spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'test.sqlite')},stdio:['ignore','pipe','pipe']});
+ const start=()=>spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'test.sqlite'))},stdio:['ignore','pipe','pipe']});
  let proc=start();const ready=async p=>{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);p.stdout.on('data',b=>{if(b.toString().includes('sheets is ready')){clearTimeout(timer);resolve();}});p.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code));});});};
  const stop=async()=>{proc.kill('SIGTERM');await once(proc,'exit');};const url=`http://127.0.0.1:${port}`;const get=()=>fetch(url+'/api/state').then(r=>r.json());const post=(route,body,headers={})=>fetch(url+route,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
  try{await ready(proc);const initial=await get();const sh=initial.state.sheets[0],status=sh.columns.find(c=>c.name==='Status'),done=sh.columns.find(c=>c.name==='Done');sh.automations.push({id:'rule',name:'Complete task',columnId:status.id,equals:'Complete',targetColumnId:done.id,value:'true',enabled:true});sh.rows[0].cells[status.id]='Complete';let r=await post('/api/state',initial);assert.equal(r.status,200);const saved=await r.json();assert.equal(saved.state.sheets[0].rows[0].cells[done.id],true);assert.equal(saved.revision,initial.revision+1);

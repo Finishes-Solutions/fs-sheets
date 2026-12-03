@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 // v0.13 Part A: sign-in, accounts, sharing and server-enforced permissions, end to end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +22,7 @@ function cloneSheet(sh,{workspaceId,name}){
 
 test('accounts, sharing and permissions are enforced by the server',async t=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'fs-auth-test-'));const port=String(24000+Math.floor(Math.random()*12000));
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'test.sqlite'),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'test.sqlite')),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready')){clearTimeout(timer);resolve();}});proc.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code));});});
  const url=`http://127.0.0.1:${port}`;
  const cookieOf=r=>(r.headers.get('set-cookie')||'').split(';')[0];

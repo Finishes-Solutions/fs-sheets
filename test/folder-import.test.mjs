@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
@@ -27,7 +28,7 @@ test('upsert updates matching rows, adds new ones, skips locked rows and reports
 
 test('server watches a folder: CSV and Excel files are imported once and moved to processed', async () => {
   const dir=await mkdtemp(path.join(os.tmpdir(),'fimp-')),inbox=path.join(dir,'inbox'),port=String(42000+Math.floor(Math.random()*900));await mkdir(inbox);
-  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'x.sqlite'),SHEETS_AUTO_BACKUP:'0',SHEETS_IMPORT_ROOT:dir,SHEETS_IMPORT_INTERVAL:'600000'},stdio:['ignore','pipe','pipe']});
+  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'x.sqlite')),SHEETS_AUTO_BACKUP:'0',SHEETS_IMPORT_ROOT:dir,SHEETS_IMPORT_INTERVAL:'600000'},stdio:['ignore','pipe','pipe']});
   try{
     await new Promise((ok,bad)=>{p.stdout.on('data',b=>{if(String(b).includes('ready'))ok();});p.on('exit',c=>bad(Error('exit '+c)));});
     const api=async(route,body)=>{const r=await fetch(`http://127.0.0.1:${port}/api/${route}`,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});return {status:r.status,...await r.json()};};

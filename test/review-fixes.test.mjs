@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 // Regression tests for issues found in the v0.11 review.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -77,7 +78,7 @@ test('form conditions on a checkbox accept Yes/No', () => {
 
 test('server: answers only to this computer\'s own names; limits wrong access codes', async () => {
   const dir=await mkdtemp(path.join(os.tmpdir(),'review-')),port=String(46000+Math.floor(Math.random()*900));
-  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'x.sqlite'),SHEETS_AUTO_BACKUP:'0',SHEETS_HOST:'0.0.0.0',SHEETS_ACCESS_CODE:'office-code-123'},stdio:['ignore','pipe','pipe']});
+  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'x.sqlite')),SHEETS_AUTO_BACKUP:'0',SHEETS_HOST:'0.0.0.0',SHEETS_ACCESS_CODE:'office-code-123'},stdio:['ignore','pipe','pipe']});
   const get=(host,opts={})=>new Promise((ok,bad)=>{const r=http.request({host:'127.0.0.1',port,path:opts.path||'/api/version',method:opts.method||'GET',headers:{host,...(opts.headers||{})}},res=>{let b='';res.on('data',c=>b+=c);res.on('end',()=>ok({status:res.statusCode,body:b}));});r.on('error',bad);if(opts.body)r.write(opts.body);r.end();});
   try{
     await new Promise((ok,bad)=>{p.stdout.on('data',b=>{if(String(b).includes('ready'))ok();});p.on('exit',c=>bad(Error('exit '+c)));});

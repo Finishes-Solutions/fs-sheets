@@ -1,39 +1,40 @@
+// v0.15 J: one server per database, through a Postgres advisory lock (was a lock file beside SQLite).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
 import {once} from 'node:events';
-import os from 'node:os';import path from 'node:path';
-import {lockConflict,acquireLock,readLock} from '../lib/instance-lock.mjs';
+import {lockConflict,acquireLock} from '../lib/instance-lock.mjs';
+import {pgEnv,testDb,testDatabaseUrl} from './helpers/pg.mjs';
 
-const now=Date.parse('2026-11-03T12:00:00Z');
-test('a fresh lock from another computer blocks; a stale one does not', () => {
-  assert.match(lockConflict({host:'laptop',pid:1,heartbeatAt:'2026-11-03T11:59:30Z'},{host:'desktop',now}),/already running on “laptop”/);
-  assert.equal(lockConflict({host:'laptop',pid:1,heartbeatAt:'2026-11-03T11:50:00Z'},{host:'desktop',now}),null);
-  assert.equal(lockConflict(null,{host:'desktop',now}),null);
-  assert.equal(lockConflict({host:'desktop',pid:process.pid,heartbeatAt:'2026-11-03T11:59:59Z'},{host:'desktop',now}),null,'own lock');
-  assert.equal(lockConflict({host:'desktop',pid:999999,heartbeatAt:'2026-11-03T11:59:59Z'},{host:'desktop',now}),null,'dead process on this computer');
+test('conflict messages name where Sheets is running', () => {
+  assert.match(lockConflict({host:'laptop',pid:1,port:4317,startedAt:'2026-11-03T11:59:30Z'},{host:'desktop'}),/already running on “laptop”/);
+  assert.match(lockConflict({host:'desktop',pid:42,port:4400},{host:'desktop'}),/already running on this computer \(process 42\).*localhost:4400/);
+  assert.match(lockConflict(null,{host:'desktop'}),/already running on this database/);
 });
 
-test('acquire writes the lock, release removes it, and a takeover is detected', async () => {
-  const dir=await mkdtemp(path.join(os.tmpdir(),'lock-')),file=path.join(dir,'db.sqlite.lock');
-  try{
-    await writeFile(file,JSON.stringify({host:'other-mac',pid:1,heartbeatAt:new Date().toISOString()}));
-    assert.throws(()=>acquireLock(file,{port:1}),e=>e.code==='SHEETS_LOCKED');
-    const forced=acquireLock(file,{port:1,force:true,log:{warn(){}}});
-    assert.equal(readLock(file).pid,process.pid);
-    forced.release();await assert.rejects(readFile(file),/ENOENT/);
-  }finally{await rm(dir,{recursive:true,force:true});}
+test('acquire holds the lock, a second acquire is refused, release frees it, a dropped connection is detected', async () => {
+  const db=await testDb('lock-unit'),url=testDatabaseUrl('lock-unit'),errors=[];
+  const a=await acquireLock(url,{port:1,host:'mac-a',heartbeatMs:50,log:{error:m=>errors.push(m)}});
+  assert.equal(JSON.parse((await db.get("SELECT value FROM app_meta WHERE key='instance'")).value).host,'mac-a','who holds it is recorded');
+  await assert.rejects(acquireLock(url,{port:2,host:'mac-b'}),e=>e.code==='SHEETS_LOCKED'&&/“mac-a”/.test(e.message));
+  await a.release();
+  const b=await acquireLock(url,{port:2,host:'mac-b',heartbeatMs:50,log:{error:m=>errors.push(m)}});
+  assert.equal(b.lost,null);
+  // The database drops the lock's connection: the server must stop saving.
+  await db.run("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='sheets-lock' AND datname=current_database()");
+  for(let i=0;i<40&&!b.lost;i++)await new Promise(r=>setTimeout(r,50));
+  assert.match(b.lost||'',/connection that keeps this server the only one/);assert.ok(errors.length);
+  await b.release();
 });
 
 test('a second server on the same database refuses to start', async () => {
-  const dir=await mkdtemp(path.join(os.tmpdir(),'lock-e2e-')),db=path.join(dir,'x.sqlite');
-  const start=port=>spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),DB_PATH:db},stdio:['ignore','pipe','pipe']});
+  const env=pgEnv('lock-e2e');
+  const start=port=>spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),...env,SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
   const a=start(46900+Math.floor(Math.random()*500));
   try{
     await new Promise((ok,bad)=>{a.stdout.on('data',b=>{if(String(b).includes('ready'))ok();});a.on('exit',c=>bad(Error('exit '+c)));});
     const b=start(47500+Math.floor(Math.random()*500));let err='';b.stderr.on('data',x=>err+=x);
     const [code]=await once(b,'exit');
     assert.equal(code,1);assert.match(err,/already running on this computer/);
-  }finally{a.kill('SIGTERM');await once(a,'exit').catch(()=>{});await rm(dir,{recursive:true,force:true});}
+  }finally{a.kill('SIGTERM');await once(a,'exit').catch(()=>{});}
 });

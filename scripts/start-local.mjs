@@ -4,7 +4,7 @@ const releaseVersion=JSON.parse(await readFile(path.join(root,'package.json'),'u
 const probe=net.createServer();
 try{await new Promise((resolve,reject)=>{probe.once('error',reject);probe.listen(port,'127.0.0.1',resolve);});await new Promise(resolve=>probe.close(resolve));}
 catch(e){console.error('Port 4317 is still in use. Stop the OLD app with Ctrl+C in its terminal, then run Launch Sheets.command again.');process.exit(1);}
-const child=spawn(process.execPath,['server.mjs'],{cwd:root,stdio:'inherit',env:{...process.env,PORT:String(port),DB_PATH:path.join(root,'data','fs-sheet.sqlite')}});
+const child=spawn(process.execPath,['server.mjs'],{cwd:root,stdio:'inherit',env:{...process.env,PORT:String(port),DATABASE_URL:process.env.DATABASE_URL||'postgres://sheets:sheets-local-dev@127.0.0.1:5433/sheets'/* v0.15 J: Postgres (docker compose up -d db) */}});
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>child.kill('SIGTERM'));
 child.on('exit',code=>process.exit(code||0));
 let ready=false;

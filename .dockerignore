@@ -1,8 +1,12 @@
-.git
 node_modules
 data
 backups
+.git
+.claude
 .env
 .env.*
 *.sqlite
 *.sqlite-*
+*.log
+docs/evidence
+test

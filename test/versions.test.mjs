@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -48,7 +49,7 @@ test('compare reports added, deleted and changed cells; restore as copy gets new
 
 test('API: save a version, change, compare, restore (replace makes a safety version), undo', async () => {
   const dir=await mkdtemp(path.join(os.tmpdir(),'ver-api-')),port=String(49000+Math.floor(Math.random()*900));
-  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'x.sqlite'),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
+  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'x.sqlite')),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
   try{
     await new Promise((ok,bad)=>{p.stdout.on('data',b=>{if(String(b).includes('ready'))ok();});p.on('exit',c=>bad(Error('exit '+c)));});
     const api=async(route,body)=>{const r=await fetch(`http://127.0.0.1:${port}/api/${route}`,body?{method:'POST',headers:{'Content-Type':'application/json','X-Sheets-Client':'t1'},body:JSON.stringify(body)}:{});return {status:r.status,...await r.json()};};

@@ -1,5 +1,5 @@
 import {DatabaseSync,backup} from 'node:sqlite';
-import {readStored,writeState} from '../lib/store.mjs';
+import {readStored,writeState} from '../lib/sqlite-legacy.mjs';
 import {cp,mkdir,readFile,writeFile,stat,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';import {fileURLToPath} from 'node:url';import {randomUUID} from 'node:crypto';
 import {mergeImportedSheets} from './prepare-local-update.mjs';

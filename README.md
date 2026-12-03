@@ -4,18 +4,28 @@ A local sheets and planning application. Version 0.6 adds permanent feature navi
 
 ## Run
 
-Requires Node.js 24 or newer with `node:sqlite`. Run `npm ci` to install the pinned PDF renderer. Reports are generated locally without an external service.
+Sheets runs in Docker like AMP: the app is built into an image and keeps its data in Postgres 17, also in Docker, with named volumes only (`sheets-pgdata` for the database, `sheets-files` for files). Requires Docker Desktop.
 
 ```sh
 git clone https://github.com/Finishes-Solutions/fs-sheets.git
 cd fs-sheets
-npm ci
-npm run dev
+docker compose up -d --build      # app + database
 ```
 
-For an existing checkout, run `npm ci` after pulling dependency changes, then `npm run dev` from its project folder. `npm run dev` restarts the server when its imported code changes; refresh the browser after frontend edits. For a server without file watching, use `npm start`.
+Open http://localhost:4317. The first visit creates the first (admin) account. `docker compose logs -f app` shows the log; `docker compose down` stops everything and keeps the data (`down -v` deletes it). Settings go in a `.env` file beside `compose.yaml` (see `.env.example`).
 
-Open http://127.0.0.1:4317. Keep the terminal running. Stop with Ctrl+C. Set `PORT` to change the port. Set `DB_PATH` to use a different SQLite file.
+### Development
+
+Run the app on this computer against the database in Docker (Node.js 24 or newer):
+
+```sh
+docker compose up -d db           # Postgres on 127.0.0.1:5433
+cp .env.example .env              # DATABASE_URL=postgres://sheets:sheets-local-dev@127.0.0.1:5433/sheets
+npm ci
+npm run dev                       # http://127.0.0.1:4317, restarts when server code changes
+```
+
+Or develop inside Docker with the source mounted and live reload: `docker compose -f compose.yaml -f compose.dev.yaml up --build`. Set `PORT` to change the port.
 
 ## Working features
 
@@ -37,7 +47,7 @@ Open http://127.0.0.1:4317. Keep the terminal running. Stop with Ctrl+C. Set `PO
 - Dedicated row panels with comment threads and downloadable attachments (2 MB per file).
 - Local proofs from new uploads or existing attachments, file-version history, review comments, assigned reviewer labels, approvals, and change requests. New versions start fresh reviews; prior decisions remain visible. Raster images preview inline; other formats download for native inspection.
 - CSV import/export; JSON backup/restore; print; activity history; 50-step undo.
-- SQLite persistence, atomic writes, revision checks, change polling, downloadable conflicting drafts, and session-scoped undo protection.
+- Postgres persistence (v0.15; SQLite before), atomic writes, revision checks, change polling, downloadable conflicting drafts, and session-scoped undo protection.
 
 The included “Studio launch plan” is illustrative sample data, not information imported from a Smartsheet account.
 
@@ -53,9 +63,27 @@ The included “Studio launch plan” is illustrative sample data, not informati
 
 Cross-sheet references use `{Sheet name::Column name}`. References are currently name-based: renaming a referenced column or sheet requires updating formulas. Functions are implemented independently and are not certified Smartsheet equivalents. Invalid or unsupported formulas return explicit error values. See `lib/formulas.mjs` and the in-app formula guide for the exact function set.
 
-## Data and operating boundaries
+## Docker and Postgres (v0.15)
 
-The database is created at `data/fs-sheet.sqlite`, with SQLite journal files beside it. Use Export → Entire project for a portable backup. Close the server before copying the database directly. Use one running instance per local database. If your checkout lives in Dropbox or another synced folder, synchronization is not a database collaboration protocol.
+**Database.** `DATABASE_URL` names the Postgres database (in Docker the app uses the `db` service). Tables are created and upgraded by numbered SQL files in `migrations/` on every start (`npm run migrate -- --status` lists them; add a new file with the next number, never edit a shipped one). One server per database: the running server holds a Postgres advisory lock, and a second one refuses to start. The audit log is append-only (triggers refuse UPDATE, DELETE and TRUNCATE) and searchable (pg_trgm substring index and a tsvector column).
+
+**Moving from the SQLite edition (one time).** Stop the old app, then import its database into the new, empty Postgres database while the new app is stopped:
+
+```sh
+docker compose up -d db
+DATABASE_URL=postgres://sheets:sheets-local-dev@127.0.0.1:5433/sheets npm run import-sqlite -- data/fs-sheet.sqlite
+docker compose up -d --build
+```
+
+The importer never writes the SQLite file (it reads a snapshot taken with SQLite's backup API), copies everything in one transaction (workspace, undo/redo history, accounts and sessions, shares, groups, access requests, trash, folder imports, outbox, settings, the whole audit log, and the version files from `data/backups/versions`; `--versions <dir>` for another folder), checks that the workspace reads back byte for byte, and prints row counts for both sides. It refuses a database that already holds data unless `--replace` is given (which deletes everything in it). Without Node on the host: `docker compose run --rm --no-deps -v "$PWD/data:/import:ro" app node scripts/import-sqlite.mjs /import/fs-sheet.sqlite`.
+
+**Backups.** `npm run backup` writes `backups/<time>/sheets.dump` (pg_dump custom format, from inside the `db` container) and `files.tar.gz` (the `sheets-files` volume). `npm run restore -- backups/<time>` stops the app, replaces the database and the files, and starts it again. A dump can also be restored by hand: `docker compose exec -T db pg_restore -U sheets -d sheets --clean --if-exists --no-owner < sheets.dump`. Use Export → Entire project for a portable JSON copy of the workspace.
+
+**Network.** Compose publishes the app and the database on 127.0.0.1 only. Inside the container the app listens on all interfaces with `SHEETS_TRUSTED_NETWORK=1`, so the office access code is not needed before the first account exists; once accounts exist, sign-in protects everything. Automatic folder imports read folders inside the container and are configured from the computer running Sheets only, so they are not available in Docker.
+
+**Files.** Uploaded files (Part K) go to `FILES_DIR=/data/files` in the `sheets-files` volume, or to Azure Blob storage (`STORAGE=azure-blob`; `docker compose --profile blob up -d blob` starts the Azurite emulator).
+
+## Data and operating boundaries
 
 The server listens only on `127.0.0.1`. This edition supports local testing, without account authentication or per-user permissions. Tester profiles label comments, feedback, and activity; they do not establish identity. Separate browser tabs can detect newer changes and reject stale saves, but cannot merge simultaneous edits. Undo is blocked when another tab made the latest change. Forms are usable locally, not public share links. Remote hosting requires authentication, authorization, proper attachment storage, and a concurrency model before deployment.
 
@@ -64,10 +92,11 @@ Application limits: 100 sheets, 100 columns per sheet, 10,000 rows per sheet, an
 ## Verification
 
 ```sh
+docker compose up -d db
 npm test
 ```
 
-The automated test suite covers rich-cell validation, stable auto-numbers, locks, conditional formats, hierarchy sorting, mentions, request creation and date-workflow deduplication, as well as formulas and cycle errors, rejection of executable input, report filtering/grouping/sorting/CSV, dashboard aggregates, API persistence across restart, automation, optimistic concurrency, hierarchy validation, session-scoped undo, proof validation, version approvals, and proof persistence across restart. Integration tests bind a temporary loopback port and use disposable SQLite files.
+Tests run against a real Postgres: each test file (and each test server) gets a throwaway database on the server named by `SHEETS_TEST_DATABASE_URL` (default `postgres://sheets:sheets-local-dev@127.0.0.1:5433/sheets`, the compose database), dropped when the file finishes.
 
 Version 0.4 browser checks verified row lock/unlock, a timeline column and range, directory people, resolved mention delivery, conditional color and bold output, saved filters, formula preview/save, local update-request submission, and a cell-change workflow that locks a row. The sheet toolbar and sticky controls were reviewed at 1366 px. Earlier browser checks exercised inline edits and formulas, row-detail saves, grouped report creation, mapped dashboards, selected-field form submission, saved hidden columns and board lanes, feedback/checklist persistence, and the 390 px dashboard layout. Row tool placement, posting comments, creating proofs from existing attachments, recording changes/approvals, creating new versions, and historical approvals were also browser-tested. The automated file chooser was blocked by Chrome extension local-file permissions; new-file upload still needs manual verification. Drag-and-drop, attachment downloads, CSV round-trips, and all UI edge cases still need a broader regression suite.
 

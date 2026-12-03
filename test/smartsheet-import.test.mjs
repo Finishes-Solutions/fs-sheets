@@ -1,3 +1,4 @@
+import {pgEnv,databaseText} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -52,7 +53,7 @@ test('API endpoint imports through a mock Smartsheet API and never stores the to
   if(req.url.startsWith('/sheets/111'))return send(withFiles);if(req.url.startsWith('/sheets/222'))return send(rates);res.writeHead(404);res.end('{}');});
  api.listen(0,'127.0.0.1');await once(api,'listening');
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-ss-')),port=String(46000+Math.floor(Math.random()*3000)),dbFile=path.join(dir,'db.sqlite');
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:dbFile,SMARTSHEET_API_BASE:'http://127.0.0.1:'+api.address().port},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(dbFile),SMARTSHEET_API_BASE:'http://127.0.0.1:'+api.address().port},stdio:['ignore','pipe','pipe']});
  try{await new Promise((ok,bad)=>{proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready'))ok();});proc.on('exit',c=>bad(Error('exit '+c)));});
   const post=async(route,body)=>{const r=await fetch(`http://127.0.0.1:${port}/api/${route}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};};
   assert.equal((await post('smartsheet/sheets',{token:'bad'})).status,400);
@@ -67,6 +68,6 @@ test('API endpoint imports through a mock Smartsheet API and never stores the to
   assert.deepEqual(jr.attachmentsSkipped.map(a=>a.name+': '+a.reason),['Drawings folder: link (google drive: https://drive.example/x)','huge.zip: larger than 2 MB']);
   assert.equal((await post('smartsheet/import',{token,revision:imp.revision,sheetIds:['111']})).status,409,'re-import is refused');
   proc.kill('SIGTERM');await once(proc,'exit');
-  const raw=(await readFile(dbFile)).toString('latin1');assert.ok(!raw.includes(token),'token not persisted');
+  const raw=await databaseText(dbFile);assert.ok(raw.includes('Job 42 Budget'),'the dump has the data');assert.ok(!raw.includes(token),'token not persisted');
  }finally{if(proc.exitCode===null){proc.kill('SIGTERM');await once(proc,'exit');}api.close();await rm(dir,{recursive:true,force:true});}
 });

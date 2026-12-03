@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -45,7 +46,7 @@ test('SMTP client sends through a server with AUTH LOGIN', async () => {
 
 test('server: a mention emails the person; watching a row emails on changes', async () => {
   const smtp=await fakeSmtp(),dir=await mkdtemp(path.join(os.tmpdir(),'notify-')),port=String(45000+Math.floor(Math.random()*900));
-  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'x.sqlite'),SHEETS_AUTO_BACKUP:'0',SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtp.port),SMTP_USER:'bot',SMTP_PASS:'secret',SMTP_FROM:'sheets@example.com',SMTP_SECURE:'0',SMTP_ALLOW_PLAIN:'1',SHEETS_DIGEST_HOUR:'99'},stdio:['ignore','pipe','pipe']});
+  const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'x.sqlite')),SHEETS_AUTO_BACKUP:'0',SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtp.port),SMTP_USER:'bot',SMTP_PASS:'secret',SMTP_FROM:'sheets@example.com',SMTP_SECURE:'0',SMTP_ALLOW_PLAIN:'1',SHEETS_DIGEST_HOUR:'99'},stdio:['ignore','pipe','pipe']});
   try{
     await new Promise((ok,bad)=>{p.stdout.on('data',b=>{if(String(b).includes('ready'))ok();});p.on('exit',c=>bad(Error('exit '+c)));});
     const api=async(route,body,who='Lee')=>{const r=await fetch(`http://127.0.0.1:${port}/api/${route}`,body?{method:'POST',headers:{'Content-Type':'application/json','X-Sheets-Tester':who},body:JSON.stringify(body)}:{});return {status:r.status,...await r.json()};};

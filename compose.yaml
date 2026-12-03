@@ -1,15 +1,82 @@
-# Local dev: docker compose up --build -d  ->  http://localhost:4317
+# Sheets in Docker (v0.15 J), like AMP's local setup: the app built into an image, Postgres 17 beside it,
+# data in named volumes only (no folder of the repo is mounted, so worktrees can come and go).
+#   docker compose up -d --build     build and start everything: http://localhost:4317
+#   docker compose up -d db          only the database (npm run dev / npm test on this computer use it)
+#   docker compose logs -f app       the app's log
+#   docker compose down              stop (keeps the data); add -v to DELETE the database and files
+#   npm run backup / npm run restore -- <folder>   see README "Docker and Postgres"
+# Everything listens on 127.0.0.1 only. The password is for this computer; never reuse it anywhere else.
+# Settings come from the environment or a .env file next to this one (see .env.example).
+
+name: sheets
+
 services:
-  sheets:
-    build: .
-    hostname: sheets-docker      # stable name so the app's one-server lock survives container recreation
-    ports:
-      - "127.0.0.1:4317:4317"   # only reachable from this computer
+  db:
+    image: postgres:17
+    restart: unless-stopped
     environment:
-      SHEETS_BACKUP_DIR: /app/data/backups
+      POSTGRES_USER: sheets
+      POSTGRES_PASSWORD: ${SHEETS_PG_PASSWORD:-sheets-local-dev}
+      POSTGRES_DB: sheets
+    # Tests open a database per test file and several servers at once.
+    command: ["postgres", "-c", "max_connections=200"]
+    ports:
+      - "127.0.0.1:${SHEETS_PG_PORT:-5433}:5432"
     volumes:
-      - .:/app                    # live source; node --watch restarts on server changes
-      - node_modules:/app/node_modules
-      - ./data:/app/data          # SQLite database persists here (gitignored)
+      - sheets-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sheets -d sheets"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: ${SHEETS_IMAGE:-sheets-app}:local
+    hostname: sheets-app
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sheets:${SHEETS_PG_PASSWORD:-sheets-local-dev}@db:5432/sheets
+      SHEETS_APP_URL: ${SHEETS_APP_URL:-http://localhost:4317}
+      SHEETS_ACCESS_CODE: ${SHEETS_ACCESS_CODE:-}
+      SHEETS_TRASH_DAYS: ${SHEETS_TRASH_DAYS:-30}
+      SHEETS_DIGEST_HOUR: ${SHEETS_DIGEST_HOUR:-7}
+      SHEETS_MAX_FILE_MB: ${SHEETS_MAX_FILE_MB:-2048}
+      STORAGE: ${STORAGE:-local}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      TZ: ${TZ:-America/Chicago}
+    ports:
+      - "127.0.0.1:${SHEETS_APP_PORT:-4317}:4317"
+    volumes:
+      # Uploaded files (FILES_DIR=/data/files) and archived workbook uploads (/data/imports).
+      - sheets-files:/data
+
+  # Azure Blob Storage emulator, only for trying STORAGE=azure-blob locally (Part K):
+  #   docker compose --profile blob up -d blob      connection string: UseDevelopmentStorage=true
+  blob:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+    profiles: ["blob"]
+    restart: unless-stopped
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --loose
+    ports:
+      - "127.0.0.1:${SHEETS_BLOB_PORT:-10000}:10000"
+    volumes:
+      - sheets-blobdata:/data
+
 volumes:
-  node_modules:
+  # Fixed names (not derived from the folder or project), so every checkout means the same data.
+  # SHEETS_VOLUME_PREFIX gives a separate set, e.g. for a throwaway test stack.
+  sheets-pgdata:
+    name: ${SHEETS_VOLUME_PREFIX:-sheets}-pgdata
+  sheets-files:
+    name: ${SHEETS_VOLUME_PREFIX:-sheets}-files
+  sheets-blobdata:
+    name: ${SHEETS_VOLUME_PREFIX:-sheets}-blobdata

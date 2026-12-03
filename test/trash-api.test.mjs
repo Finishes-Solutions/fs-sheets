@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 // v0.14 Part F: Trash & restore end to end (server), item names and row history with bulk edits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import {removeWorkspace} from '../lib/trash-state.mjs';
 
 async function startServer(env={}){
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-trash-')),port=String(45000+Math.floor(Math.random()*999));
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'db.sqlite'),SHEETS_AUTO_BACKUP:'0',...env},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'db.sqlite')),SHEETS_AUTO_BACKUP:'0',...env},stdio:['ignore','pipe','pipe']});
  let stderr='';proc.stderr.on('data',b=>stderr+=b);
  await new Promise((ok,bad)=>{const t=setTimeout(()=>bad(Error('Server startup timed out '+stderr)),10000);proc.stdout.on('data',b=>{if(String(b).includes('sheets is ready')){clearTimeout(t);ok();}});proc.on('exit',c=>{clearTimeout(t);bad(Error('exit '+c+' '+stderr));});});
  const B=`http://127.0.0.1:${port}`;

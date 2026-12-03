@@ -1,3 +1,4 @@
+import {pgEnv} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 // v0.14 notify: account flows end to end over HTTP (notification settings, change password, sign out,
 // admin create/edit/reset/deactivate/reactivate, lockout) against a real server with a fake SMTP server.
 import test from 'node:test';
@@ -13,7 +14,7 @@ import {fakeSmtp} from './helpers/fake-smtp.mjs';
 
 async function start(t){
  const smtp=await fakeSmtp(),dir=await mkdtemp(path.join(os.tmpdir(),'fs-accounts-')),port=String(30000+Math.floor(Math.random()*9000));
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:path.join(dir,'t.sqlite'),SHEETS_AUTO_BACKUP:'0',SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtp.port),SMTP_USER:'bot',SMTP_PASS:'secret',SMTP_FROM:'sheets@example.com',SMTP_SECURE:'0',SMTP_ALLOW_PLAIN:'1',SHEETS_DIGEST_HOUR:'23'},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(path.join(dir,'t.sqlite')),SHEETS_AUTO_BACKUP:'0',SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtp.port),SMTP_USER:'bot',SMTP_PASS:'secret',SMTP_FROM:'sheets@example.com',SMTP_SECURE:'0',SMTP_ALLOW_PLAIN:'1',SHEETS_DIGEST_HOUR:'23'},stdio:['ignore','pipe','pipe']});
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);proc.stdout.on('data',b=>{if(b.toString().includes('sheets is ready')){clearTimeout(timer);resolve();}});proc.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code));});});
  t.after(async()=>{proc.kill('SIGTERM');await once(proc,'exit').catch(()=>{});await smtp.close();await rm(dir,{recursive:true,force:true});});
  const url=`http://127.0.0.1:${port}`;

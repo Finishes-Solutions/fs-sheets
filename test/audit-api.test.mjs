@@ -1,16 +1,16 @@
+import {pgEnv,openTestDb} from './helpers/pg.mjs';// v0.15 J: Postgres per test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {once} from 'node:events';
-import {DatabaseSync} from 'node:sqlite';
 import os from 'node:os';
 import path from 'node:path';
 
 // Every successful write is audited through the save()/travelHistory() choke point.
 test('audit API: patch, full save, undo/redo, form submission are audited; search, filters, paging, export, append-only',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'sheets-audit-')),port=String(44000+Math.floor(Math.random()*900)),dbPath=path.join(dir,'db.sqlite');
- const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,DB_PATH:dbPath,SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
+ const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,...pgEnv(dbPath),SHEETS_AUTO_BACKUP:'0'},stdio:['ignore','pipe','pipe']});
  let stderr='';proc.stderr.on('data',b=>stderr+=b);
  const B=`http://127.0.0.1:${port}`;
  const get=async u=>{const r=await fetch(B+u);return {status:r.status,...(await r.json())};};
@@ -75,10 +75,10 @@ test('audit API: patch, full save, undo/redo, form submission are audited; searc
   r=await fetch(`${B}/api/audit/export?format=json&q=permit`);const json=await r.json();assert.equal(json.length,1);assert.equal(json[0].after,'Blocked by permit');
 
   // 7. Append-only: no API to change it, and the database refuses UPDATE/DELETE.
-  const db=new DatabaseSync(dbPath);
-  assert.throws(()=>db.exec("UPDATE audit_log SET summary='x'"),/append-only/);
-  assert.throws(()=>db.exec('DELETE FROM audit_log'),/append-only/);
-  const count=db.prepare('SELECT count(*) n FROM audit_log').get().n;db.close();
+  const db=await openTestDb(dbPath);
+  await assert.rejects(db.exec("UPDATE audit_log SET summary='x'"),/append-only/);
+  await assert.rejects(db.exec('DELETE FROM audit_log'),/append-only/);await assert.rejects(db.exec('TRUNCATE audit_log'),/append-only/);
+  const count=(await db.get('SELECT count(*) n FROM audit_log')).n;await db.close();
   assert.equal(count,all.total);
   assert.equal((await post('/api/audit',{})).status,404);
   assert.ok(!/AUDIT FAILURE/.test(stderr),stderr);
