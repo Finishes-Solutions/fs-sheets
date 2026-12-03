@@ -70,6 +70,8 @@ def main(spec_path, out_path):
                 cell = ws.cell(row=ri, column=ci, value=value)
                 if formats[ci - 1] and (data.get("t") in ("n", "d") or "f" in data):
                     cell.number_format = formats[ci - 1]
+                if data.get("numFmt") and data.get("t") == "n":  # v0.14 columns-data: per-cell format (quantity units)
+                    cell.number_format = data["numFmt"]
                 fmt = data.get("fmt")
                 if fmt:
                     if any(k in fmt for k in ("b", "i", "u", "s", "color", "size")):
