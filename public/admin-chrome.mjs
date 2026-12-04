@@ -40,7 +40,7 @@ export function adminChrome({page,dashboardId,reportId}={}){
    if(crumbs)crumbs.innerHTML=`<a href="/admin/users" data-admin-nav="users" class="crumb-link">Admin</a> <span>/</span> <b>${esc(ADMIN_TAB_LABEL[tab]||'Users')}</b>`;
    refreshPendingRequests();
   }else if(PAGE_LABEL[page]&&crumbs)crumbs.innerHTML=`<b>${esc(PAGE_LABEL[page])}</b>`;
-  if(page==='dashboards')itemTools('dashboard',document.querySelector('.dashboard-tabs .selected[data-id]')?.dataset.id||dashboardId);
+  if(page==='dashboards')itemTools('dashboard',document.querySelector('.views-item-link.active[data-id],.dashboard-tabs .selected[data-id]')?.dataset.id/* VEW-01: company-wide list */||dashboardId);
   if(page==='reports')itemTools('report',document.querySelector('.report-link.active[data-id]')?.dataset.id||reportId);
   if(page==='forms'||page==='sheet')formShareButtons();
  }catch(e){console.error('Admin chrome: '+e.message);}
