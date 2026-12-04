@@ -22,6 +22,8 @@ let current={page:'',sheet:null},lastRevision=null,refreshTimer=0;
 
 const role=s=>roleOnSheet(s,{user:currentUser(),info});
 export const accessRole=s=>role(s);
+export const accessHiddenSources=()=>info.hiddenSources||{};
+export const accessItemRole=id=>info.isAdmin||!info.loaded?null:info.itemRoles?.[id]||null;// ADM-07: my role on a report or dashboard (null: unknown or full)// ADM-07: {itemId: number of its source sheets hidden from me}
 export const accessInfo=()=>info;// review 4 nav: workspace roles for create rights and the sidebar menus
 export const accessReadOnly=s=>isReadOnlyRole(role(s));
 export const noAccessTitle=v=>v===NO_ACCESS?NO_ACCESS_TITLE:'';
@@ -36,7 +38,7 @@ async function refresh(){
  const u=currentUser();if(!u)return;
  try{const r=await fetch('/api/access/me',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const x=await r.json();
   const key=JSON.stringify(x);if(key===infoKey&&info.loaded)return;infoKey=key;
-  info={loaded:true,isAdmin:!!x.isAdmin,workspaces:x.workspaces||{},sheets:x.sheets||{},hidden:{names:new Set((x.hidden?.names||[]).map(n=>String(n).toLowerCase())),ids:new Set(x.hidden?.ids||[])}};
+  info={loaded:true,isAdmin:!!x.isAdmin,workspaces:x.workspaces||{},sheets:x.sheets||{},hidden:{names:new Set((x.hidden?.names||[]).map(n=>String(n).toLowerCase())),ids:new Set(x.hidden?.ids||[])},hiddenSources:x.hiddenSources||{}/* ADM-07 */,itemRoles:x.itemRoles||{}};
   if(ctx.getState())ctx.render();
  }catch{}
 }
@@ -84,26 +86,38 @@ export function checkNoAccessRoute(pathname,state){
   showWall(x);
  }).catch(()=>{});
 }
+const shortDate=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' at '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});};
+const nameList=l=>l.length<=1?(l[0]||''):l.length===2?l.join(' and '):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+function requestSentHtml(p){
+ const asked=Array.isArray(p.askedNames)?p.askedNames:[],who=asked.length>4?nameList([...asked.slice(0,3),`${asked.length-3} others`]):nameList(asked);
+ return `<p class="access-wall-lead">You asked for <b>${esc(ROLE_TEXT[p.role]||p.role)}</b> access${who?` and the request went to <b>${esc(who)}</b>`:''} on ${esc(shortDate(p.createdAt))}. You’ll get a notification when it’s decided, and this page opens the sheet once it’s approved.</p>${p.message?`<blockquote class="access-quote">${esc(p.message)}</blockquote>`:''}`;
+}
 function closeWall(){wall?.remove();wall=null;clearInterval(wallPoll);}
 function showWall(x){
  closeWall();wall=document.createElement('section');wall.className='access-wall';wall.setAttribute('role','dialog');wall.setAttribute('aria-labelledby','access-wall-title');
  const pending=x.pending;
  wall.innerHTML=`<div class="access-wall-card"><div class="access-wall-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-  <h1 id="access-wall-title">You don’t have access to this sheet</h1>
-  ${pending?`<p class="access-wall-lead">Your request for <b>${esc(ROLE_TEXT[pending.role]||pending.role)}</b> access was sent ${esc(new Date(pending.createdAt).toLocaleString())}. You’ll get a notification when it’s decided.</p>`:'<p class="access-wall-lead">Ask for access and the sheet’s owners will get a notification. This page opens the sheet once they approve.</p>'}
-  <form class="access-wall-form" novalidate>
+  <h1 id="access-wall-title">${pending?'Request sent':'You don’t have access to this sheet'}</h1>
+  ${pending?requestSentHtml(pending):'<p class="access-wall-lead">Ask for access and the sheet’s owners will get a notification. This page opens the sheet once they approve.</p>'}
+  <form class="access-wall-form" novalidate ${pending?'hidden':''}>
    <label>Access you need<select name="role">${['viewer','commenter','editor'].map(r=>`<option value="${r}" ${r===(pending?.role||'viewer')?'selected':''}>${ROLE_TEXT[r]}${r==='viewer'?' (read only)':r==='commenter'?' (read and comment)':' (make changes)'}</option>`).join('')}</select></label>
    <label>Message <span>(optional)</span><textarea name="message" rows="3" maxlength="500" placeholder="Why do you need it?"></textarea></label>
    <p class="access-wall-error" role="alert"></p>
-   <div class="access-wall-actions"><button type="button" data-wall="home">Go to Home</button><button type="submit" class="primary">${pending?'Send again':'Request access'}</button></div>
-  </form></div>`;
+   <div class="access-wall-actions"><button type="button" data-wall="home">Go to Home</button><button type="submit" class="primary">${pending?'Update request':'Request access'}</button></div>
+  </form>${pending?`<div class="access-wall-actions is-sent"><button type="button" data-wall="withdraw">Withdraw request</button><button type="button" data-wall="change">Change request</button><button type="button" class="primary" data-wall="home2">Go to Home</button></div>`:''}</div>`;
  document.body.appendChild(wall);
  const form=wall.querySelector('form'),err=wall.querySelector('.access-wall-error');
  wall.querySelector('[data-wall="home"]').addEventListener('click',()=>{closeWall();history.pushState(null,'','/home');dispatchEvent(new PopStateEvent('popstate'));});
  form.addEventListener('submit',async e=>{e.preventDefault();err.textContent='';const f=Object.fromEntries(new FormData(form)),sb=form.querySelector('[type=submit]');sb.disabled=true;
   try{const r=await fetch('/api/access-requests',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({resourceType:'sheet',resourceId:x.resourceId,role:f.role,message:f.message})});const y=await r.json().catch(()=>({}));if(!r.ok)throw Error(y.error||'Couldn’t send the request.');
-   showWall({...x,pending:{id:y.request.id,role:y.request.role,createdAt:new Date().toISOString()}});ctx.toast(y.notified===0?'Request saved. Nobody can approve it yet; ask an admin.':'Request sent');
+   const fresh=await fetch('/api/access-requests/check?resourceType=sheet&resourceId='+encodeURIComponent(x.resourceId),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+   showWall({...x,pending:fresh?.pending||{id:y.request.id,role:y.request.role,createdAt:new Date().toISOString(),message:f.message||'',askedNames:[]}});ctx.toast(y.notified===0?'Request saved. Nobody can approve it yet; ask an admin.':'Request sent');
   }catch(ex){err.textContent=ex.message;sb.disabled=false;}});
+ // ADM-08: after sending, a confirmation with Withdraw (and Change request to reopen the form).
+ const home=()=>{closeWall();history.pushState(null,'','/home');dispatchEvent(new PopStateEvent('popstate'));};
+ wall.querySelector('[data-wall="home2"]')?.addEventListener('click',home);
+ wall.querySelector('[data-wall="change"]')?.addEventListener('click',()=>{form.hidden=false;wall.querySelector('.access-wall-actions.is-sent').hidden=true;const t=form.querySelector('textarea');if(t&&pending?.message)t.value=pending.message;form.querySelector('select')?.focus();});
+ wall.querySelector('[data-wall="withdraw"]')?.addEventListener('click',async ev=>{const b=ev.currentTarget;b.disabled=true;try{const r=await fetch('/api/access-requests/'+encodeURIComponent(pending.id),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:'withdraw'})});const y=await r.json().catch(()=>({}));if(!r.ok)throw Error(y.error||'Couldn’t withdraw the request.');ctx.toast('Request withdrawn');showWall({...x,pending:null});}catch(ex){b.disabled=false;ctx.toast(ex.message);}});
  if(pending)wallPoll=setInterval(()=>{if(!wall)return clearInterval(wallPoll);fetch('/api/access-requests/check?resourceType=sheet&resourceId='+encodeURIComponent(x.resourceId),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(y=>{if(y?.canView)location.href='/sheets/'+urlId(x.resourceId);}).catch(()=>{});},15000);
  wall.querySelector('select')?.focus();
 }
@@ -124,7 +138,7 @@ export async function openRequestReview(id,{onDone}={}){
  const what=r.resourceType==='sheet'?`the sheet <b>${esc(r.resourceName)}</b>${r.workspaceName?` in ${esc(r.workspaceName)}`:''}`:`the workspace <b>${esc(r.resourceName)}</b>`;
  dlg.innerHTML=`<form method="dialog" class="access-dialog-form"><div class="modal-head"><h2>Access request</h2><button type="button" data-close aria-label="Close">×</button></div><div class="modal-body">
   <p><b>${esc(r.userName)}</b> <span class="access-muted">${esc(r.userEmail)}</span> asked for <b>${esc(ROLE_TEXT[r.role]||r.role)}</b> access to ${what}.</p>
-  ${r.message?`<blockquote class="access-quote">${esc(r.message)}</blockquote>`:''}<p class="access-muted">Requested ${esc(new Date(r.createdAt).toLocaleString())}</p>
+  ${r.message?`<blockquote class="access-quote">${esc(r.message)}</blockquote>`:''}<p class="access-muted">Requested ${esc(new Date(r.createdAt).toLocaleString())}${r.askedNames?.length?` · Sent to ${esc(nameList(r.askedNames))}. Whoever answers first decides.`:''}</p>
   <label class="field">Give them<select name="role">${['viewer','commenter','editor','admin'].map(x=>`<option value="${x}" ${x===r.role?'selected':''}>${ROLE_TEXT[x]}</option>`).join('')}</select></label>
   <p class="access-wall-error" role="alert"></p></div>
   <div class="modal-foot"><button type="button" data-decide="decline">Decline</button><button type="button" class="primary" data-decide="approve">Approve</button></div></form>`;

@@ -94,7 +94,7 @@ test('own password change keeps the current session and ends the others',async()
 test('shares: set, change, remove, list, validation and audit',async()=>{
  const log=audit();const {users}=await store();const ada=await users.setup({name:'Ada',email:'ada@example.com',password:'password1'});
  const bob=await users.create({name:'Bob',email:'bob@example.com',password:'password2'});
- await assert.rejects(users.setShare({userId:bob.id,resourceType:'folder',resourceId:'x',role:'viewer'}),/workspace or a sheet/);
+ await assert.rejects(users.setShare({userId:bob.id,resourceType:'portfolio',resourceId:'x',role:'viewer'}),/workspace, folder, sheet/);// ADM-07: folders, reports, dashboards and forms can be shared
  await assert.rejects(users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'god'}),/Choose a role/);
  await assert.rejects(users.setShare({userId:'nobody',resourceType:'sheet',resourceId:'s1',role:'viewer'}),e=>e.status===404);
  const s=await users.setShare({userId:bob.id,resourceType:'sheet',resourceId:'s1',role:'viewer',by:ada});
