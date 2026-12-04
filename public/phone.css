@@ -1,0 +1,81 @@
+/* Review 4 · phone cards (FLD-04), deep outlines on phones (FLD-07), phone Home and drawer (FLD-08). */
+.m-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Cards: the white box carries the outline indent; long values truncate instead of widening the card. */
+.mobile-cards ul{min-width:0}
+.m-card{min-width:0;max-width:100%}
+.m-card-box{background:#fff;border:1px solid var(--ui-line,#e5e5e5);border-radius:12px;margin-left:calc(var(--depth,0) * 10px);min-width:0;max-width:calc(100% - var(--depth,0) * 10px);overflow:hidden}
+.m-card.is-closed .m-card-box{background:#fafafa}
+.m-card.is-closed .m-title{color:#6b6b6b}
+.m-main{display:flex;align-items:stretch;min-width:0}
+.m-card .m-open{flex:1 1 auto}
+.m-card .m-title{overflow-wrap:anywhere}
+.m-card dd{min-width:0}
+.m-level{font-size:11px;font-weight:600;color:#6b6b6b;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-pills{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.m-pill{display:inline-flex;align-items:center;max-width:100%;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f0f0f0;color:#3f3f3f}
+/* Same tones as the tablet grid pills (grid-style.css). */
+.m-pill[data-tone=green]{background:#e9f7ef;color:#1f7a45}
+.m-pill[data-tone=blue]{background:#eef4ff;color:#2f5bb7}
+.m-pill[data-tone=amber]{background:#fff4e0;color:#8a5a00}
+.m-pill[data-tone=rose]{background:#fdecec;color:#b42318}
+
+/* Parent cards: a 44 px chevron with the number of rows inside. */
+.m-chev{flex:none;width:44px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:0;padding:6px 0;border:0;border-right:1px solid var(--ui-line,#e5e5e5);border-radius:0;background:transparent;color:#3a3a3c;font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.m-chev small{font-size:11px;font-weight:600;color:#6b6b6b}
+.m-card.folded .m-chev small{color:#1d1d1f}
+.m-chev:focus-visible{outline:2px solid #555;outline-offset:-2px}
+
+/* 44 px actions on each card. */
+.m-actions{display:flex;gap:8px;padding:0 10px 10px 14px}
+.m-act{flex:1 1 0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:0 12px;border:1px solid #d9d9dc;border-radius:10px;background:#fff;color:#1d1d1f;font:inherit;font-size:14px;font-weight:550;white-space:nowrap}
+.m-act svg{width:15px;height:15px}
+.m-act-close{background:#1d1d1f;border-color:#1d1d1f;color:#fff}
+.m-card.m-flash .m-card-box{box-shadow:0 0 0 2px #1d1d1f;transition:box-shadow .3s}
+
+/* Count line with the outline tools. */
+.mobile-cards .m-count{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.m-outline-tools{display:flex;gap:6px}
+.m-tool{min-height:44px;padding:0 12px;border:1px solid #d9d9dc;border-radius:10px;background:#fff;color:#1d1d1f;font-size:13px;font-weight:550}
+
+/* New row form on a phone. */
+.phone-photo-pick{min-height:44px}
+
+/* Phone Home: Assigned to me and recent sheets lead; the desktop hero, stats and tools step aside. */
+.phone-home{padding:16px 16px 4px}
+.phone-home h1{margin:0 0 12px;font-size:22px;font-weight:650}
+.phone-home h2{margin:16px 0 8px;font-size:13px;font-weight:650;color:#3a3a3c;text-transform:none}
+.phone-home ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ph-item{width:100%;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name count" "where count";align-items:center;gap:2px 12px;margin:0;padding:10px 14px;border:1px solid var(--ui-line,#e5e5e5);border-radius:12px;background:#fff;color:#1d1d1f;text-align:left;font:inherit}
+.ph-name{grid-area:name;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-where{grid-area:where;font-size:12px;color:#6b6b6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-count{grid-area:count;font-size:12px;color:#3a3a3c;text-align:right}
+.ph-count b{font-size:15px;color:#1d1d1f}
+.ph-empty{margin:0;color:#6b6b6b;font-size:13px}
+@media (max-width:640px){
+ #content.page-home .hub-hero,#content.page-home .hub-stats,#content.page-home .imported-callout,#content.page-home .hub-planning{display:none}
+ #content.page-home .workspace-hub{padding-top:8px}
+}
+@media (min-width:641px){.phone-home{display:none}}
+
+/* Phone drawer: the workspace's sheets first; reports, dashboards and planning fold under "More tools". */
+.phone-more-tools{display:none}
+@media (max-width:640px){
+ #app.phone-nav-open>.sidebar.phone-drawer{display:flex!important;flex-direction:column}
+ #app.phone-nav-open>.sidebar.phone-drawer>*{flex:none}
+ #app.phone-nav-open>.sidebar.phone-drawer>.brand{order:0}
+ #app.phone-nav-open>.sidebar.phone-drawer>.workspace-control{order:1}
+ #app.phone-nav-open>.sidebar.phone-drawer>.section-label{order:2;display:flex!important;align-items:center;gap:6px;margin-top:8px}
+ #app.phone-nav-open>.sidebar.phone-drawer>.sheet-tree{order:3}
+ #app.phone-nav-open>.sidebar.phone-drawer>.phone-more-tools{order:4;display:grid;grid-template-columns:1fr auto;grid-template-areas:"t b" "s b";align-items:center;gap:2px 10px;width:100%;min-height:52px;margin:16px 0 4px;padding:8px 12px;border:1px solid #e2e2e4;border-radius:10px;background:#fff;color:#1d1d1f;text-align:left;font:inherit}
+ #app.phone-nav-open>.sidebar.phone-drawer>.phone-more-tools span{grid-area:t;font-size:14px;font-weight:600}
+ #app.phone-nav-open>.sidebar.phone-drawer>.phone-more-tools small{grid-area:s;font-size:12px;color:#6b6b6b}
+ #app.phone-nav-open>.sidebar.phone-drawer>.phone-more-tools b{grid-area:b;font-weight:400}
+ #app.phone-nav-open>.sidebar.phone-drawer>.core-navigation{order:5}
+ #app.phone-nav-open>.sidebar.phone-drawer>.nav-group-label{order:6}
+ #app.phone-nav-open>.sidebar.phone-drawer>.planning-navigation{order:7}
+ #app.phone-nav-open>.sidebar.phone-drawer>.sidebar-bottom{order:8}
+ #app.phone-nav-open>.sidebar.phone-drawer:not(.phone-tools-open)>:is(.core-navigation,.nav-group-label,.planning-navigation){display:none!important}
+}
+.m-late{font-weight:600;font-size:12px;color:#b42318}
+.m-tool-icon{width:44px;padding:0;display:inline-grid;place-items:center}

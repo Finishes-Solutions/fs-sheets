@@ -116,6 +116,14 @@ export function cellsDateAttrs(c,raw){
  return c?.type==='date'?' data-date-kind="date" data-us-date=""':c?.type==='datetime'?' data-date-kind="datetime-local" data-us-date=""':'';
 }
 
+// Row panel date field: US text with the app's picker, or (on phones, FLD-02) the native date input with ISO.
+export function cellsPanelDate(c,v,phone=typeof matchMedia==='function'&&matchMedia('(max-width: 640px)').matches){
+ const kind=c?.type==='datetime'?'datetime-local':'date';
+ if(typeof v==='string'&&v.startsWith('='))return {value:v,type:'text',attrs:''};
+ if(phone)return {value:kind==='date'?String(v??'').slice(0,10):String(v??'').slice(0,16),type:kind,attrs:''};
+ return {value:cellsRawText(c,v),type:'text',attrs:cellsDateAttrs(c,v)};
+}
+
 // ---- Frozen columns (FLD-05) ----
 const ID_NAME=/^(?:#|no\.?|num(?:ber)?|id|ref(?:erence)?(?:\s*#)?|item\s*(?:#|no\.?|id|number)|[a-z]{1,8}\s*#)$/i;
 export const isIdColumn=c=>!!c&&(['autoNumber','itemId'].includes(c.type)||ID_NAME.test(String(c.name||'').trim()));

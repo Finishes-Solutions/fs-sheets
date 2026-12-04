@@ -150,7 +150,7 @@
    const r=await fetch(`${api}/submit`,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify(payload)});const x=await r.json().catch(()=>({}));
    if(!r.ok){let placed=0;for(const [id,msg] of Object.entries(x.fieldErrors||{}))if(fieldError(id,msg))placed++;if(placed){focusFirstError();const rest=(x.problems||[]).filter(p=>!Object.values(x.fieldErrors||{}).includes(p));if(rest.length)show(rest.join(' '));return;}throw Error(x.error||'Could not send the form ('+r.status+').');}
    for(const it of items)if(it.preview)URL.revokeObjectURL(it.preview);items=[];paint();
-   form.hidden=true;$('form-done').hidden=false;window.scrollTo(0,0);$('again')?.focus();
+   form.hidden=true;$('form-done').hidden=false;window.scrollTo(0,0);$('again')?.focus();if(window.parent!==window)try{parent.postMessage({type:'sheets-form-done',rowId:x.rowId},location.origin);}catch{}/* FRM-07: tell the app's “Fill in here” dialog */
   }catch(e2){show(e2.message);}finally{btn.disabled=false;btn.textContent=label;}
  });
  $('again')?.addEventListener('click',()=>{form.reset();if(cfg.user&&$('q-__name'))$('q-__name').value=cfg.user.name;items=[];paint();clearErrors();refresh();form.hidden=false;$('form-done').hidden=true;if(update){unchoose();findRows();}window.scrollTo(0,0);});

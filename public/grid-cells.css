@@ -81,3 +81,5 @@ input.cell-invalid:not(.cell-input),textarea.cell-invalid:not(.cell-input),selec
 .panel-fix-list{margin:0 0 12px;padding:10px 12px;border:1px solid #f3c6bb;border-radius:10px;background:#fff6f4;color:#7a2410;font-size:13px}
 .panel-fix-list ul{margin:6px 0 0;padding-left:18px}
 .panel-fix-list .text-button{padding:0;border:0;background:none;color:#7a2410;text-decoration:underline;cursor:pointer;font:inherit}
+/* Phone cards (GRD-07): the two extra choice colours. */
+.m-pill[data-tone=red]{background:#c4320a;color:#fff}.m-pill[data-tone=purple]{background:#f3eefe;color:#6941c6}
