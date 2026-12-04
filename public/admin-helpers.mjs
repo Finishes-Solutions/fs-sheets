@@ -1,7 +1,7 @@
 // v0.13 admin: pure helpers for the Admin area (public/admin.mjs). No DOM, so node --test can import them.
 export const ROLES=['viewer','commenter','editor','admin','owner'];
 export const ROLE_LABELS={viewer:'Viewer',commenter:'Commenter',editor:'Editor',admin:'Admin',owner:'Owner'};
-export const ADMIN_TABS=['users','groups'/* v0.14 access */,'permissions','audit'];
+export const ADMIN_TABS=['users','groups'/* v0.14 access */,'permissions','audit','requests'/* ADM-08 */];
 export const normalizeTab=t=>ADMIN_TABS.includes(t)?t:'users';
 export const roleRank=r=>ROLES.indexOf(r);
 export const roleLabel=r=>ROLE_LABELS[r]||'No access';
@@ -52,9 +52,9 @@ export function paginate(total,offset,limit){
  return {offset,limit,from:total?offset+1:0,to:Math.min(total,offset+limit),page:Math.floor(offset/limit)+1,pages:Math.max(1,Math.ceil(total/limit)),hasPrev:offset>0,hasNext:offset+limit<total};
 }
 
-export const AUDIT_FILTER_KEYS=['q','userId','action','entityType','workspaceId','sheetId','from','to'];
-export const emptyAuditFilters=()=>Object.fromEntries(AUDIT_FILTER_KEYS.map(k=>[k,'']));
-export const activeFilterCount=f=>AUDIT_FILTER_KEYS.filter(k=>String(f?.[k]??'').trim()).length;
+export const AUDIT_FILTER_KEYS=['q','userId','action','entityType','workspaceId','sheetId','from','to','hideSignIns'/* ADM-04: on by default */];
+export const emptyAuditFilters=()=>({...Object.fromEntries(AUDIT_FILTER_KEYS.map(k=>[k,''])),hideSignIns:'1'});
+export const activeFilterCount=f=>AUDIT_FILTER_KEYS.filter(k=>k!=='hideSignIns'&&String(f?.[k]??'').trim()).length;
 // Date inputs give local days; the API gets ISO instants covering the whole local day.
 export function dayBounds(from,to){
  const ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');

@@ -64,16 +64,17 @@ let menu=null;
 function closeMenu(){menu?.remove();menu=null;document.removeEventListener('mousedown',outside,true);document.removeEventListener('keydown',onKey,true);}
 const outside=e=>{if(menu&&!menu.contains(e.target))closeMenu();};
 const onKey=e=>{if(e.key==='Escape')closeMenu();};
-export function openProfileMenu(anchor){
+// extra: [{label, run}] app entries shown above the account items (review 4 nav: Activity, Trash, Admin, Test lab).
+export function openProfileMenu(anchor,extra=[]){
  if(!me)return;if(menu)return closeMenu();loadCss();
  menu=document.createElement('div');menu.className='auth-menu';menu.setAttribute('role','menu');
- menu.innerHTML=`<div class="auth-menu-who"><b>${esc(me.name)}</b><small>${esc(me.email)}${me.isAdmin?' · Admin':''}</small></div><button type="button" role="menuitem" data-auth="notifications">Notification settings</button><button type="button" role="menuitem" data-auth="password">Change password</button><button type="button" role="menuitem" data-auth="signout">Sign out</button>`;
+ menu.innerHTML=`<div class="auth-menu-who"><b>${esc(me.name)}</b><small>${esc(me.email)}${me.isAdmin?' · Admin':''}</small></div>${extra.map((x,i)=>`<button type="button" role="menuitem" data-auth-extra="${i}">${esc(x.label)}</button>`).join('')}${extra.length?'<hr class="auth-menu-sep">':''}<button type="button" role="menuitem" data-auth="notifications">Notification settings</button><button type="button" role="menuitem" data-auth="password">Change password</button><button type="button" role="menuitem" data-auth="signout">Sign out</button>`;
  document.body.appendChild(menu);
- const r=anchor?.getBoundingClientRect?.()||{left:16,top:innerHeight-16,bottom:innerHeight-16},w=menu.offsetWidth,h=menu.offsetHeight;
- menu.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';let top=r.top-h-6;if(top<8)top=Math.min(r.bottom+6,innerHeight-h-8);menu.style.top=top+'px';
- menu.addEventListener('click',e=>{const a=e.target.closest('[data-auth]')?.dataset.auth;if(!a)return;closeMenu();if(a==='notifications')openNotificationSettings();if(a==='password')changePassword();if(a==='signout')signOut();});
+ const r=anchor?.getBoundingClientRect?.()||{left:16,top:innerHeight-16,bottom:innerHeight-16};
+ const place=()=>{if(!menu)return;const w=menu.offsetWidth,h=menu.offsetHeight;menu.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';let top=r.top-h-6;if(top<8)top=r.bottom+6;menu.style.top=Math.max(8,Math.min(top,innerHeight-h-8))+'px';};place();requestAnimationFrame(place);setTimeout(place,120);/* NAV-06: always inside the window, measured again once its styles apply */
+ menu.addEventListener('click',e=>{const x=e.target.closest('[data-auth-extra]');if(x){closeMenu();extra[Number(x.dataset.authExtra)]?.run?.();return;}const a=e.target.closest('[data-auth]')?.dataset.auth;if(!a)return;closeMenu();if(a==='notifications')openNotificationSettings();if(a==='password')changePassword();if(a==='signout')signOut();});
  setTimeout(()=>{document.addEventListener('mousedown',outside,true);document.addEventListener('keydown',onKey,true);},0);
- menu.querySelector('button')?.focus();
+ menu.querySelector('button')?.focus({preventScroll:true});/* NAV-06: opening the menu never scrolls the page */
 }
 export async function signOut(){try{await post('/api/auth/logout',{});}catch{}me=null;window.sheetsUser=null;location.reload();}
 export function changePassword(){

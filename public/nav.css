@@ -1,0 +1,67 @@
+/* Review 4 nav: the sidebar tree (every workspace, collapsible, with a filter), the item menu, Planning & data in
+   one row, the account-menu separator and the in-app "We can't find that page". Loaded by public/nav-tree.mjs. */
+.sidebar .core-navigation .nav-item{min-height:30px;padding:4px 12px;margin-bottom:1px}
+.sidebar>.brand{padding-bottom:10px}
+.sidebar>.sidebar-bottom{margin-top:4px;padding-top:4px}
+.sidebar>.sidebar-bottom .profile-button{padding:6px 8px}
+.nav-planning{margin:0 0 2px}
+.nav-planning>summary{list-style:none;cursor:pointer;min-height:30px;padding:4px 12px}
+.nav-planning>summary::-webkit-details-marker{display:none}
+.nav-planning>summary>.icon:last-child{margin-left:auto;transition:transform .15s;color:#8a8a8a}
+.nav-planning:not([open])>summary>.icon:last-child{transform:rotate(-90deg)}
+.nav-planning>.planning-navigation{margin-left:14px;border-left:1px solid #e6e6e6;padding-left:4px}
+.nav-planning>.planning-navigation .nav-item{min-height:28px;padding:5px 10px}
+.sidebar .nav-tree-head{margin:10px 10px 4px}
+.nav-tree-filter{position:relative;margin:0 6px 6px;flex:none}
+.nav-tree-filter>.icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:#8a8a8a;pointer-events:none}
+.nav-tree-filter input{width:100%;height:30px;border:1px solid #e2e2e2;border-radius:7px;background:#fff;padding:0 28px 0 29px;font-size:12.5px;color:#262626}
+.nav-tree-filter input:focus{outline:2px solid #262626;outline-offset:-1px;border-color:transparent}
+.nav-tree-filter input::-webkit-search-cancel-button{display:none}
+.nav-filter-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;width:24px;height:24px;border-radius:5px;font-size:16px;line-height:1;color:#6b6b6b;cursor:pointer}
+.nav-filter-clear:hover{background:#efefef}
+.sidebar>.nav-tree{padding:0 2px 8px}
+.nav-tree .nav-row{display:flex;align-items:center;gap:2px;min-height:26px;border-radius:6px;position:relative}
+.nav-tree .nav-row:hover{background:#f0f0f0}
+.nav-tree .nav-row>button{border:0;background:none;cursor:pointer}
+.nav-tree .nav-twisty{flex:none;width:22px;height:24px;display:grid;place-items:center;border-radius:5px;color:#8a8a8a;padding:0}
+.nav-tree .nav-twisty>.icon{transition:transform .15s;transform:rotate(-90deg)}
+.nav-tree .nav-twisty.open>.icon{transform:none}
+.nav-tree .nav-twisty:hover{background:#e6e6e6;color:#2a2a2a}
+.nav-tree .nav-ws-name,.nav-tree .nav-folder-name{flex:1;min-width:0;display:flex;align-items:center;gap:7px;text-align:left;justify-content:flex-start;padding:3px 4px;font-size:13px;color:#2a2a2a}
+.nav-tree .nav-ws-name{font-weight:600}
+.nav-tree .nav-ws-name>span,.nav-tree .nav-folder-name>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nav-tree .nav-ws-name.active{text-decoration:underline;text-underline-offset:3px}
+.nav-tree .nav-ws.current>.nav-ws-row{background:#f3f3f3}
+.nav-tree .nav-folder-name{color:#555;font-weight:500}
+.nav-tree .nav-folder-name>.icon{color:#8a8a8a;flex:none}
+.nav-tree .nav-row>.nav-count{flex:none;font-size:11px;color:#9a9a9a;padding:0 4px;min-width:18px;text-align:right}
+.nav-tree .nav-more{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:5px;color:#6b6b6b;padding:0;opacity:0}
+.nav-tree .nav-row:hover>.nav-more,.nav-tree .nav-row:focus-within>.nav-more,.nav-tree .nav-more[aria-expanded="true"]{opacity:1}
+.nav-tree .nav-more:hover{background:#e3e3e3;color:#1f1f1f}
+.nav-tree .nav-row:hover>.nav-more~.nav-count,.nav-tree .nav-row:hover>.nav-count{opacity:.6}
+.nav-tree .folder-label{padding:0;margin:0;color:inherit}
+.nav-tree .folder-label>button{margin-left:0}
+.nav-tree .nav-children{margin-left:11px;padding-left:5px;border-left:1px solid #e6e6e6}
+.nav-tree .nav-sheet-row>.nav-sheet{flex:1;min-width:0;margin:0;padding:3px 6px;min-height:24px;gap:7px;font-size:12.5px;justify-content:flex-start;border-radius:5px;background:none}
+.nav-tree .nav-sheet-row>.nav-sheet>.icon{flex:none;color:#8f8f8f}
+.nav-tree .nav-sheet-row>.nav-sheet.active{background:#e4e4e4;font-weight:600;color:#1f1f1f}
+.nav-tree mark{background:#e9e9e9;color:inherit;border-radius:2px;padding:0 1px;font-weight:600}
+.nav-tree-empty{margin:4px 8px 6px;font-size:12px;color:#8a8a8a}
+.nav-item-menu{min-width:220px;max-width:300px;z-index:1200}
+.nav-item-menu .context-menu-title{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nav-item-menu button.danger{color:#b42318}
+.nav-menu-note{margin:6px 10px 4px;font-size:12px;line-height:1.4;color:#6b6b6b;max-width:260px;white-space:normal}
+.create-item-menu small{color:#8a8a8a;font-size:11px;margin-left:4px}
+.auth-menu .auth-menu-sep{border:0;border-top:1px solid #eee;margin:4px 2px}
+.nav-move-row{margin:10px 0}
+.nav-warn{color:#8a5a00}
+.nav-ws-title{font-size:17px;font-weight:600;margin:0 0 8px;color:#1f1f1f}
+.nav-notfound{display:grid;place-items:center;min-height:70vh;padding:40px 20px}
+.nav-notfound-card{max-width:480px;text-align:center}
+.nav-notfound-icon{width:56px;height:56px;border-radius:28px;background:#f2f2f2;display:grid;place-items:center;margin:0 auto 18px;color:#444}
+.nav-notfound h1{font-size:24px;margin:0 0 10px;color:#1a1a1a;letter-spacing:-.3px}
+.nav-notfound p{color:#5b5b5b;line-height:1.5;margin:0 0 10px}
+.nav-notfound-path code{font-size:12px;background:#f4f4f4;border-radius:5px;padding:2px 6px;color:#555;word-break:break-all}
+.nav-notfound-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.nav-notfound-actions button{display:inline-flex;align-items:center;gap:6px}
+@media (hover:none){.nav-tree .nav-more{opacity:1}}

@@ -1,0 +1,70 @@
+/* UI/UX review 4, Admin & sharing (ADM-01…08). Loaded by public/admin-chrome.mjs. Monochrome, like the rest of the app. */
+
+/* ADM-05: Admin sidebar and breadcrumb */
+.sidebar.is-admin-nav .admin-side-nav{display:flex;flex-direction:column;gap:2px;padding:6px 10px 12px;flex:1 1 auto;overflow:auto}
+.admin-side-nav .nav-group-label{margin:10px 6px 6px}
+.admin-side-nav .nav-item{display:flex;align-items:center;gap:10px;width:100%;text-decoration:none;color:inherit;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer}
+.admin-side-nav .nav-item .nav-count{margin-left:auto;font-size:11px;font-weight:600;background:#232323;color:#fff;border-radius:9px;padding:1px 7px}
+.admin-side-nav .admin-side-sep{height:1px;background:#ececec;margin:10px 6px}
+.admin-side-nav .admin-side-back svg{transform:rotate(90deg)}
+.breadcrumbs .crumb-link{color:inherit;text-decoration:none;border-radius:4px;padding:1px 3px;margin:-1px -3px}
+.breadcrumbs .crumb-link:hover{text-decoration:underline}
+.breadcrumbs .crumb-link:focus-visible{outline:2px solid #2b2b2e;outline-offset:1px}
+
+/* ADM-06: Users list */
+.admin-users .admin-col-check{width:34px;padding-right:0}
+.admin-users tr.is-selected td{background:#f6f6f6}
+.admin-sort{border:0;background:transparent;font:inherit;font-weight:inherit;color:inherit;padding:0;cursor:pointer;display:inline-flex;gap:5px;align-items:center;text-transform:inherit;letter-spacing:inherit}
+.admin-sort span{color:#aaa;font-size:9px}.admin-sort.is-on span{color:#222}
+.admin-sort:focus-visible{outline:2px solid #2b2b2e;outline-offset:2px;border-radius:3px}
+.admin-status.is-locked{color:#7a2e0e;font-weight:600}
+.admin-status.is-locked i{background:transparent;border:2px solid #b54708;width:6px;height:6px}
+.admin-unlock{margin-left:8px}
+.admin-tag.is-warn{background:#fff4ec;border-color:#f3d2bd;color:#7a2e0e}
+.admin-bulk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;margin:0 0 10px;border:1px solid #d9d9d9;background:#f7f7f7;border-radius:9px;position:sticky;top:0;z-index:4}
+.admin-bulk-bar b{font-size:13px;margin-right:6px}
+.admin-link{border:0!important;background:transparent!important;text-decoration:underline}
+
+/* ADM-04: Audit log */
+.admin-action-words{font-weight:550;white-space:nowrap}
+.admin-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;cursor:pointer}
+.admin-change-line{display:block;white-space:nowrap}
+.admin-change-line b{font-weight:600;margin-right:4px}
+
+/* ADM-01 / ADM-07: Share dialog and Admin access lists */
+.admin-share-row .admin-why+.admin-why{color:#8a8a8a}
+.access-group-who{font-size:11.5px;color:#666;margin-top:2px}
+.access-group-who summary{cursor:pointer;list-style:revert}
+.access-group-who span{display:block;white-space:normal;line-height:1.4;margin-top:2px}
+.item-share-btn.is-small{padding:4px 10px;font-size:12px}
+.hidden-sources-note{display:flex;gap:8px;align-items:flex-start;margin:10px 0 12px;padding:9px 12px;border:1px solid #e3e3e3;background:#f8f8f8;border-radius:8px;font-size:12.5px;color:#444;line-height:1.45}
+.hidden-sources-note svg{flex:none;margin-top:2px}
+
+/* ADM-02: Everyone's access */
+.admin-filter-ws select{max-width:240px}
+.access-matrix{table-layout:auto}
+.access-matrix th.access-matrix-user{min-width:150px;max-width:190px;width:170px}
+.access-matrix th.access-matrix-user .admin-person small{max-width:130px;overflow:hidden;text-overflow:ellipsis;display:block}
+.access-matrix th.access-matrix-ws,.access-matrix td:not(.is-sheet){min-width:96px;max-width:118px;width:108px}
+.access-matrix th.access-matrix-ws{white-space:normal;vertical-align:bottom}
+.access-matrix .access-matrix-wsname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.access-matrix td{white-space:normal}
+.access-matrix td .access-role{white-space:nowrap}
+.access-matrix td.is-partial .access-role{font-weight:550;color:#333;white-space:normal}
+.access-matrix.is-expanded thead tr.access-matrix-top th{height:34px;box-sizing:border-box;top:0}
+.access-matrix.is-expanded thead tr.access-matrix-second th{top:34px}
+.access-matrix.is-expanded thead th[rowspan="2"]{top:0}
+.access-matrix th.access-matrix-group{background:#f1f1f1;border-bottom:1px solid #e2e2e2;text-align:left}
+.access-matrix .access-matrix-sticky{position:sticky;left:198px;display:inline-flex;align-items:center;gap:4px}
+.access-matrix th.is-sheet{min-width:104px;max-width:150px;white-space:normal;vertical-align:bottom}
+.access-matrix .access-matrix-sheet{display:block;font-weight:600;color:#444;line-height:1.3}
+.access-matrix .access-matrix-in{display:block;font-weight:400;color:#999;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.access-matrix th.is-whole{font-weight:600;color:#666}
+
+/* ADM-08: Access requests */
+.admin-requests .admin-req-actions{display:flex;gap:6px;align-items:center;justify-content:flex-end;white-space:nowrap}
+.admin-requests .admin-req-actions select{max-width:120px}
+.admin-recent-requests{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:#444;line-height:1.8}
+.access-wall-actions.is-sent{margin-top:16px}
+.sidebar.is-admin-nav .sidebar-bottom>.nav-item{display:none}
+.access-wall-form[hidden],.access-wall-actions[hidden]{display:none!important}
