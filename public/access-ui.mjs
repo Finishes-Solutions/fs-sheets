@@ -24,6 +24,7 @@ const role=s=>roleOnSheet(s,{user:currentUser(),info});
 export const accessRole=s=>role(s);
 export const accessHiddenSources=()=>info.hiddenSources||{};
 export const accessItemRole=id=>info.isAdmin||!info.loaded?null:info.itemRoles?.[id]||null;// ADM-07: my role on a report or dashboard (null: unknown or full)// ADM-07: {itemId: number of its source sheets hidden from me}
+export const accessInfo=()=>info;// review 4 nav: workspace roles for create rights and the sidebar menus
 export const accessReadOnly=s=>isReadOnlyRole(role(s));
 export const noAccessTitle=v=>v===NO_ACCESS?NO_ACCESS_TITLE:'';
 // A read-only cell for viewers and commenters (formula errors keep their style; #NO ACCESS explains itself).
