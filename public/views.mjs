@@ -8,6 +8,7 @@ import {resolveSheetIds,withSources,listItems,homeName,sourceSummary,canEditItem
 import {reportColumnLabel,reportDisplay,valueOf} from '/lib/reporting.mjs';
 import {lookupValue,approvalStatus,quantityText} from '/lib/columns-data.mjs';
 import {signatureText} from '/lib/columns-field.mjs';
+import {optionTone} from './cells-format.mjs';// GRD-07: per-choice colours, same as the sheet
 export {withSources,listItems,homeName,sourceSummary,totalsColumns,resolveSheetIds} from '/lib/views-scope.mjs';
 
 let ctx=null;
@@ -194,7 +195,7 @@ function initLayoutDrag(){
 const pathCache=new Map();
 function columnFor(e,c){const s=S().sheets.find(x=>x.id===e.sheetId);if(!s)return null;if(c==='$status'){const m=e.mappedColumns?.$status;return s.columns.find(x=>x.id===m)||s.columns.find(x=>/^(status|state|stage)$/i.test(x.name))||null;}if(String(c).startsWith('$'))return null;return s.columns.find(x=>x.name.toLowerCase()===String(c).toLowerCase())||null;}
 const pillish=(c,col)=>c==='$status'||['select','multiselect','approval'].includes(col?.type)||/^(status|priority|severity|stage|state)$/i.test(col?.name||'');
-export const viewsPill=(v,col)=>{const text=String(v??'');if(!text)return '<span class="muted">—</span>';const tone=ctx.toneFor?ctx.toneFor(col,text):ctx.color(text);return `<span class="views-pill" data-tone="${esc(tone)}">${esc(text)}</span>`;};
+export const viewsPill=(v,col)=>{const text=String(v??'');if(!text)return '<span class="muted">—</span>';const tone=ctx.toneFor?ctx.toneFor(col,text):optionTone(col,text);return `<span class="views-pill" data-tone="${esc(tone)}">${esc(text)}</span>`;};
 export function viewsReportCell(e,c,i){
  const v=valueOf(e,c),text=reportDisplay(v);
  if(i===0){const s=S().sheets.find(x=>x.id===e.sheetId),key=e.sheetId+'|'+e.rowId+'|'+ctx.revision();let p=pathCache.get(key);if(p===undefined){p=s?rowPath(s,e.rowId,ctx.title):[];if(pathCache.size>20000)pathCache.clear();pathCache.set(key,p);}

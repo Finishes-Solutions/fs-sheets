@@ -112,3 +112,5 @@ body.access-view-only [data-action="capture-baseline"],body.access-view-only [da
  .report-table.report-soft .views-pill{padding:0 7px;font-size:11px}
 }
 .views-edit-bar b{white-space:nowrap}.views-edit-bar .primary,.views-edit-bar .secondary{white-space:nowrap}
+.views-pill[data-tone=red]{background:#c4320a;color:#fff}
+.views-pill[data-tone=purple]{background:#f3eefe;color:#6941c6}
