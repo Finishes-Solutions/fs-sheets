@@ -1,0 +1,83 @@
+/* Review 4 "cells" fixes on the soft grid (loaded after grid-style.css; scoped to .page-sheet .grid.grid-soft).
+   CEL-07 one-line automatic values and a quiet calendar button; GRD-07 pills for read-only and locked cells and
+   per-choice colours; GRD-08 visible selection, title-case headers, right-aligned numbers; FLD-05 frozen edge;
+   CEL-03 inline errors. */
+
+/* ---- CEL-07: automatic and read-only values stay on one line with "…" (full text on hover / in the row panel). */
+.page-sheet .wrap-clipped .grid.grid-soft td.cell .formula-value{display:block;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:21px}
+.page-sheet .wrap-enabled .grid.grid-soft td.cell .formula-value{flex:1 1 auto;min-width:0;line-height:20px}
+/* The calendar button shows on the hovered or selected date cell only, as a drawn calendar instead of "▦". */
+.page-sheet .grid.grid-soft tr td.cell .date-picker-trigger{opacity:0;font-size:0;color:transparent;background:center/14px 14px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E")}
+.page-sheet .grid.grid-soft tr td.cell:is(:hover,.active-cell,:focus-within) .date-picker-trigger{opacity:1}
+.page-sheet .grid.grid-soft tr td.cell .date-picker-trigger:hover{background-color:#ececec}
+#row-side-panel .date-picker-trigger{font-size:0;color:transparent;background:center/15px 15px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E")}
+#row-side-panel .date-picker-trigger:hover{background-color:#ececec}
+
+/* ---- GRD-07: pills. Read-only (view / comment access) and locked cells draw the same pill as editable ones. */
+.page-sheet .grid.grid-soft td.cell[data-tone]:not([data-empty]) .formula-value{display:inline-block;flex:0 1 auto;width:auto;max-width:calc(100% - 12px);height:24px;margin:0 6px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-sheet .grid.grid-soft td.cell[data-tone=gray] .formula-value{background:#f0f0f0;color:#3f3f3f}
+.page-sheet .grid.grid-soft td.cell[data-tone=green] .formula-value{background:#e9f7ef;color:#1f7a45}
+.page-sheet .grid.grid-soft td.cell[data-tone=blue] .formula-value{background:#eef4ff;color:#2f5bb7}
+.page-sheet .grid.grid-soft td.cell[data-tone=amber] .formula-value{background:#fff4e0;color:#8a5a00}
+.page-sheet .grid.grid-soft td.cell[data-tone=rose] .formula-value{background:#fdecec;color:#b42318}
+/* Two new colours: a strong red (so "Critical" stands above "High") and purple. */
+.page-sheet .grid.grid-soft td.cell[data-tone=red] :is(.cell-select,select.cell-input,.formula-value){background:#c4320a;color:#fff}
+.page-sheet .grid.grid-soft td.cell[data-tone=purple] :is(.cell-select,select.cell-input,.formula-value){background:#f3eefe;color:#6941c6}
+.page-sheet .grid.grid-soft td.cell[data-tone][data-empty] .formula-value{background:transparent;color:#b5b5b5}
+/* Column editor: one row per choice with its pill and a colour menu. */
+.option-colors{margin:4px 0 12px;padding:10px 12px;border:1px solid #ececec;border-radius:10px}
+.option-colors legend{padding:0 4px;font-size:12px;font-weight:600;color:#555}
+#option-colors{display:grid;gap:6px;max-height:240px;overflow:auto}
+.option-color-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.option-color-row select{width:auto;min-width:150px;max-width:55%}
+.option-pill{display:inline-block;max-width:60%;padding:2px 12px;border-radius:999px;font-size:12px;font-weight:500;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f0f0f0;color:#3f3f3f}
+.option-pill[data-tone=green]{background:#e9f7ef;color:#1f7a45}.option-pill[data-tone=blue]{background:#eef4ff;color:#2f5bb7}
+.option-pill[data-tone=amber]{background:#fff4e0;color:#8a5a00}.option-pill[data-tone=rose]{background:#fdecec;color:#b42318}
+.option-pill[data-tone=red]{background:#c4320a;color:#fff}.option-pill[data-tone=purple]{background:#f3eefe;color:#6941c6}
+
+/* CEL-07: approval cells read as a status pill plus a short name, side by side without overlapping. */
+.page-sheet .grid.grid-soft td.cell .cell-inner:has(.approval-chip,.approval-select){gap:6px;padding-right:8px}
+.page-sheet .grid.grid-soft td.cell .approval-chip{flex:0 1 auto;max-width:62%;margin-left:6px;overflow:hidden;text-overflow:ellipsis;border:0;border-radius:999px;padding:0 10px;line-height:24px;font-size:12px;font-weight:500;text-decoration:none;background:#f0f0f0;color:#3f3f3f}
+.page-sheet .grid.grid-soft td.cell[data-tone=green] .approval-chip{background:#e9f7ef;color:#1f7a45}.page-sheet .grid.grid-soft td.cell[data-tone=amber] .approval-chip{background:#fff4e0;color:#8a5a00}.page-sheet .grid.grid-soft td.cell[data-tone=rose] .approval-chip{background:#fdecec;color:#b42318}.page-sheet .grid.grid-soft td.cell[data-tone=blue] .approval-chip{background:#eef4ff;color:#2f5bb7}
+.page-sheet .grid.grid-soft td.cell[data-tone] .cell-inner:has(.approval-select) :is(.cell-select,select.cell-input){margin-right:0}
+.page-sheet .grid.grid-soft td.cell select.approval-select{flex:0 1 auto;width:auto;max-width:62%;min-width:0}
+.page-sheet .grid.grid-soft td.cell .cell-inner:has(.approval-select) .cell-select{flex:0 1 auto;width:auto;max-width:62%;min-width:0}
+.page-sheet .grid.grid-soft td.cell .approval-meta{display:block;flex:1 1 0;min-width:0;font-size:11.5px;line-height:16px;color:#6b6b6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- GRD-08: selected rows. A gray wash drawn over any cell fill (an inset shadow paints above the background)
+   and a 3 px charcoal bar at the left edge. Calculated cells take fills and hover like the rest. */
+.page-sheet .grid.grid-soft tr.row-selected td,.page-sheet .grid.grid-soft tr.row-selected :is(.row-num,.row-select,.row-tools-cell){background-color:#fff;box-shadow:inset 0 0 0 999px rgba(0,0,0,.085)}
+.page-sheet .grid.grid-soft tr.row-selected td.row-select{box-shadow:inset 3px 0 0 #262626,inset 0 0 0 999px rgba(0,0,0,.085)}
+.page-sheet .grid.grid-soft tr.row-selected:hover td{box-shadow:inset 0 0 0 999px rgba(0,0,0,.11)}
+.page-sheet .grid.grid-soft tr.row-selected:hover td.row-select{box-shadow:inset 3px 0 0 #262626,inset 0 0 0 999px rgba(0,0,0,.11)}
+.page-sheet .grid.grid-soft td.cell.calculated{color:#444}
+
+/* Headers: title case on one line; "⋯" appears on hover (it no longer reserves space); narrow columns drop the
+   type glyph, so a 100 px "Finish code" reads in full. */
+.page-sheet .grid.grid-soft .column-label{display:block;text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;line-height:16px;color:#454545;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+.page-sheet .grid.grid-soft th.col-narrow .column-icon{display:none}
+.page-sheet .grid.grid-soft th[data-grid-col]>button[data-action="select-column"]{gap:6px}
+@media (hover:hover) and (pointer:fine){
+ .page-sheet .grid.grid-soft th[data-grid-col]>button[data-action="select-column"]{width:100%;padding-right:10px}
+ .page-sheet .grid.grid-soft th[data-grid-col]>button.column-menu-trigger{opacity:0;background:linear-gradient(to right,#fff0,#fff 30%);width:30px;right:2px}
+ .page-sheet .grid.grid-soft th[data-grid-col]:is(:hover,:focus-within)>button.column-menu-trigger,.page-sheet .grid.grid-soft th[data-grid-col]>button.column-menu-trigger[aria-expanded="true"]{opacity:1}
+}
+/* Number, currency and numeric formula columns line up on the right, header included. */
+.page-sheet .grid.grid-soft td.cell.cell-num{text-align:right;font-variant-numeric:tabular-nums}
+.page-sheet .grid.grid-soft td.cell.cell-num :is(input.cell-input,.formula-value){text-align:right}
+.page-sheet .grid.grid-soft th.col-num>button[data-action="select-column"]{justify-content:flex-end}
+.page-sheet .grid.grid-soft th.col-num .column-label{flex:0 1 auto;text-align:right}
+
+/* ---- FLD-05: frozen columns end in a soft shadow so scrolled columns visibly slide under them. */
+.page-sheet .grid.grid-soft :is(td,th).frozen-edge{box-shadow:inset -1px 0 #e4e4e4,6px 0 8px -6px rgba(0,0,0,.22)}
+.page-sheet .grid.grid-soft tr.row-selected td.frozen-edge{box-shadow:inset -1px 0 #e4e4e4,6px 0 8px -6px rgba(0,0,0,.22),inset 0 0 0 999px rgba(0,0,0,.085)}
+.page-sheet .grid.grid-soft td.frozen .cell-input{text-overflow:ellipsis}
+
+/* ---- CEL-03: a value that can't be saved keeps its text, outlined in red, with one sentence on what to type. */
+.page-sheet .grid.grid-soft td.cell.cell-has-error{outline:2px solid #c4320a;outline-offset:-2px;background-color:#fff6f4}
+.cell-error-tip{position:fixed;z-index:2000;max-width:320px;padding:6px 10px;border-radius:8px;background:#9f2a0c;color:#fff;font-size:12px;line-height:16px;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none}
+input.cell-invalid:not(.cell-input),textarea.cell-invalid:not(.cell-input),select.cell-invalid{border-color:#c4320a!important;box-shadow:0 0 0 1px #c4320a!important;background:#fff8f6}
+.field-error{display:block;margin-top:4px;color:#b42318;font-size:12px;line-height:16px;font-weight:500}
+.panel-fix-list{margin:0 0 12px;padding:10px 12px;border:1px solid #f3c6bb;border-radius:10px;background:#fff6f4;color:#7a2410;font-size:13px}
+.panel-fix-list ul{margin:6px 0 0;padding-left:18px}
+.panel-fix-list .text-button{padding:0;border:0;background:none;color:#7a2410;text-decoration:underline;cursor:pointer;font:inherit}

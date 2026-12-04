@@ -4,6 +4,7 @@
 import {columnTypes,systemTypes} from '../lib/columns.mjs';
 import {DATA_TYPES,dataGlyphs,dataTypeHints,dataSections,dataColumnFields} from '../lib/columns-data.mjs';// v0.14 columns-data
 import {fieldGlyphs,fieldHints,fieldSections,fieldColumnProps} from '../lib/columns-field.mjs';// v0.14 columns-field
+import {optionColorsFrom} from './cells-format.mjs';// GRD-07: a colour per dropdown choice
 
 export const typeGroups=[
  ['Common',['text','number','currency','percent','date','checkbox','select','contact']],
@@ -70,6 +71,7 @@ export function buildColumn(f,columns,existing,makeId){
   progressColumnIds:checkboxes.filter(x=>f['progress-'+x.id]).map(x=>x.id)};
  if(DATA_TYPES.includes(type))Object.assign(c,dataColumnFields(type,f,existing||{}));// v0.14 columns-data
  Object.assign(c,fieldColumnProps(type,f,existing));// v0.14 columns-field
+ if(type==='select'){const {optionColors}=optionColorsFrom(f,c.options,existing);if(Object.keys(optionColors).length)c.optionColors=optionColors;else delete c.optionColors;}// GRD-07
  if(type==='mirror'&&(!c.connectionColumnId||!c.mirrorColumn))throw Error('Choose a connected column and mirrored field');
  if(type==='progress'&&!c.progressColumnIds.length)throw Error('Choose at least one checkbox to track progress');
  if(systemTypes.includes(type)&&c.formula)throw Error('Automatic columns cannot have formulas.');
