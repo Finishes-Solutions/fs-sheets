@@ -6,6 +6,7 @@
 // rows of other sheets keep pointing at those rows. Stored files are shared, never re-numbered: attachment ids
 // equal their file ids, and Files cells refer to attachment ids.
 import {collectIds,remapIds} from '../lib/templates.mjs';
+import {navNameClash,navClashMessage} from './nav-helpers.mjs';
 
 export const DUPLICATE_PARTS=['rows','links','attachments','comments','automations','sharing'];
 export const DEFAULT_INCLUDE={rows:true,links:true,attachments:false,comments:false,automations:false,sharing:false};
@@ -75,11 +76,7 @@ export function duplicateSheet(state,sheetId,{name,workspaceId,folderId=null,inc
 }
 
 // The clash message names where the other sheet lives (NAV-07: names are unique company-wide).
-export function sheetNameTaken(state,name){
- const other=arr(state?.sheets).find(s=>low(s.name)===low(name));if(!other)return '';
- const ws=arr(state.workspaces).find(w=>w.id===other.workspaceId)?.name,folder=arr(state.folders).find(f=>f.id===other.folderId)?.name;
- return `“${other.name}” is already used${ws?' in '+ws+(folder?' › '+folder:''):''}. Sheet names are unique across the company; choose another.`;
-}
+export const sheetNameTaken=(state,name,exceptId)=>navClashMessage(navNameClash(state,name,exceptId),name);
 
 // A template is a folder marked as a project template holding a copy of the sheet.
 export function sheetTemplate(state,sheetId,{name,workspaceId,mode='clear',makeId}={}){

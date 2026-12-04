@@ -62,8 +62,8 @@ test('duplicate names: a free default, and a clash names where the other sheet l
  assert.equal(copyName(state,'HV – Procurement / POs'),'HV – Procurement / POs copy');
  state.sheets.push({...state.sheets[1],id:U(),name:'HV – Procurement / POs copy'});
  assert.equal(copyName(state,'HV – Procurement / POs'),'HV – Procurement / POs copy 2');
- assert.throws(()=>duplicateSheet(state,ids.poId,{name:'hv – finish schedule',makeId:U}),/already used in Harbor View Residences › Preconstruction & procurement/);
- assert.match(sheetNameTaken(state,'HV – Finish schedule'),/unique across the company/);
+ assert.throws(()=>duplicateSheet(state,ids.poId,{name:'hv – finish schedule',makeId:U}),/already the name of a sheet in Harbor View Residences › Preconstruction & procurement/);
+ assert.match(sheetNameTaken(state,'HV – Finish schedule'),/unique across all workspaces/);
  assert.throws(()=>duplicateSheet(state,ids.poId,{name:'  ',makeId:U}),/Enter a name/);
  assert.throws(()=>duplicateSheet(state,ids.poId,{name:'X',workspaceId:'rv',folderId:'pre',makeId:U}),/folder in that workspace/);
 });

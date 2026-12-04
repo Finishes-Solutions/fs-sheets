@@ -57,7 +57,7 @@ function openSheetMenu(el){
  const item=(label,action,extra='',kbd='',cls='')=>h.menuItem('',label,action,`role="menuitem" ${extra}`,kbd,cls);
  const groups=[
   [edit?item('Rename','sheetmenu-rename'):'',item(fav?'Remove from favourites':'Add to favourites','sheetmenu-favourite'),item('Copy link','sheetmenu-copy-link')],
-  [create?item('Duplicate…','duplicate'):'',create?item('Save as template…','sheetmenu-template'):'',admin?item('Move to…','sheetmenu-move'):''],
+  [create?item('Duplicate…','duplicate'):'',create?item('Save as template…','sheetmenu-template'):'',admin?item('Move to…','nav-move-sheet',`data-id="${esc(s.id)}"`):''],
   [item('Print or save as PDF…','sheetmenu-print','',/Mac|iP/.test(navigator.platform)?'⌘P':'Ctrl+P'),edit?item('Versions','versions'):'',edit?item('Properties','sheet-settings'):''],
   [admin?item('Delete sheet…','delete-sheet','','','danger'):'']
  ].map(g=>g.filter(Boolean).join('')).filter(Boolean);
@@ -82,7 +82,7 @@ function renameInPlace(){
  h1.hidden=true;h1.after(input);input.focus();input.select();let done=false;
  const finish=async save=>{if(done)return;done=true;const name=input.value.trim();
   if(!save||!name||name===s.name){input.remove();h1.hidden=false;return;}
-  const state=st();if(state.sheets.some(x=>x.id!==s.id&&x.name.toLowerCase()===name.toLowerCase())){h.toast(sheetNameTaken(state,name));done=false;input.focus();return;}
+  const state=st();if(state.sheets.some(x=>x.id!==s.id&&x.name.toLowerCase()===name.toLowerCase())){h.toast(sheetNameTaken(state,name,s.id));done=false;input.focus();return;}
   let updated=0;const ok=await h.mutate('Renamed sheet '+s.name+' to '+name,n=>{updated=applySheetRename(n,s.name,name);n.sheets.find(x=>x.id===s.id).name=name;});
   input.remove();h1.hidden=false;if(ok)h.toast(updated?`Renamed · ${updated} formula reference${updated===1?'':'s'} updated`:'Renamed to '+name);};
  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish(true);}else if(e.key==='Escape'){e.preventDefault();finish(false);}});
@@ -150,19 +150,7 @@ function openTemplate(){
  document.getElementById('template-name')?.select();
 }
 
-// ---------- Move to… ----------
-function openMove(){
- const s=h.sheet(),state=st();if(!s)return;
- const places=creatablePlaces(state,s.workspaceId),here=s.workspaceId+'|'+(s.folderId||'');
- h.modal('Move sheet',`<p>Move <b>${esc(s.name)}</b> to another workspace or folder. Its rows, links and history come along; people keep the access the new workspace gives them.</p>${placeSelect(state,places,here)}`,async f=>{
-  const {workspaceId,folderId}=parsePlace(f.place);if(workspaceId===s.workspaceId&&(folderId||null)===(s.folderId||null))return true;
-  const from={workspaceId:s.workspaceId,folderId:s.folderId||null};
-  const ok=await h.mutate(`Moved ${s.name} to ${placeLabel(st(),workspaceId,folderId)}`,n=>{const x=n.sheets.find(y=>y.id===s.id);x.workspaceId=workspaceId;x.folderId=folderId;});if(!ok)return false;
-  h.navigateTo({page:'sheet',sheetId:s.id,workspaceId});
-  toastUndo(`Moved to ${placeLabel(st(),workspaceId,folderId)}`,async()=>{const back=await h.mutate(`Moved ${s.name} back`,n=>{const x=n.sheets.find(y=>y.id===s.id);if(x){x.workspaceId=from.workspaceId;x.folderId=from.folderId;}});if(back)h.navigateTo({page:'sheet',sheetId:s.id,workspaceId:from.workspaceId});});
-  return true;
- },'Move');
-}
+// Move to… opens the nav worker's "Move to another workspace" dialog (workspace and folder; public/nav-tree.mjs).
 
 // ---------- the page path (NAV-02) ----------
 const COMPANY_PAGES=new Set(['trash','activity','admin','testing','reports','dashboards','portfolios','scenarios']);
@@ -303,7 +291,6 @@ export function initSheetMenu(ctx){
   'sheetmenu-print':()=>{closeSheetMenu();(a.print||(()=>window.print()))();},
   duplicate:openDuplicate,
   'sheetmenu-template':openTemplate,
-  'sheetmenu-move':openMove,
   'sheetmenu-open-workspace':el=>{hubFolder=null;orig.openWorkspace(el);},
   'sheetmenu-open-folder':el=>{const f=st().folders.find(x=>x.id===el.dataset.id);if(!f)return h.toast('That folder no longer exists.');orig.openWorkspace({dataset:{id:f.workspaceId}});hubFolder=f.id;h.render();},
   'sheetmenu-clear-folder':()=>{hubFolder=null;h.render();},
