@@ -14,7 +14,7 @@ function world(){
   dashboards:[{id:'d1',workspaceId:'w1',name:'Dash',sheetIds:['s1'],panels:[],widgets:[{id:'x',type:'metric',sheetId:'s3'}]}],
   dynamicViews:[{id:'v1',workspaceId:'w1',name:'View',sheetId:'s1',columnIds:['c'],editableIds:[]}],
   dataTables:[{id:'t1',workspaceId:'w1',name:'Table',sourceSheetId:'s1',columns:[],rows:[],connections:[{id:'k',sheetId:'s2'}]}],
-  requests:[{id:'q1',sheetId:'s1',rowId:'s1-r1',assignees:['Bob'],status:'Open',responses:[]},{id:'q3',sheetId:'s3',rowId:'s3-r1',assignees:['Bob'],status:'Open',responses:[]}],
+  requests:[{id:'q1',sheetId:'s1',rowId:'s1-r1',by:'Ada',assignees:['Bob'],status:'Open',responses:[]},{id:'q3',sheetId:'s3',rowId:'s3-r1',assignees:['Bob'],status:'Open',responses:[]}],
   inbox:[{id:'i1',sheetId:'s1',to:'Bob',text:'hi',read:false},{id:'i3',sheetId:'s3',to:'Bob',text:'salary',read:false},{id:'i0',to:'Bob',text:'general',read:false}],
   activity:[{id:'a1',by:'Bob',message:'Edited'},{id:'a2',by:'Ada',message:'Edited Sheet s3'}],
   people:[{id:'u-bob',name:'Bob',email:'bob@example.com'},{id:'u-ada',name:'Ada',email:'ada@example.com'}],
@@ -130,11 +130,26 @@ test('checkWrite: reports and other items, requests, inbox, people, settings, ac
  assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.dynamicViews[0].name='Renamed';}),bob([sh('workspace','w1','editor')])));
  // Requests: assignees with comment access may respond; changing anything else needs editor.
  const commenter=bob([sh('sheet','s1','commenter')]);
- assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.requests[0].responses.push({id:'x',by:'Bob',decision:'Approved'});n.requests[0].status='Approved';n.inbox.push({id:'i9',sheetId:'s1',to:'Ada',text:'ok'});}),commenter));
+ assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.requests[0].responses.push({id:'x',by:'Bob',decision:'Approved'});n.requests[0].status='Approved';n.inbox.push({id:'i9',sheetId:'s1',rowId:'s1-r1',requestId:'q1',kind:'response',to:'Ada',by:'Bob',text:'ok'});}),commenter));
  assert.throws(()=>checkWrite(st,edit(n=>{n.requests[0].assignees=['Bob','Eve'];}),commenter),/only add comments/);
  assert.throws(()=>checkWrite(st,edit(n=>{n.requests[0].responses.push({id:'x',by:'Bob'});}),bob([sh('sheet','s1','viewer')])),/view-only/);
  assert.throws(()=>checkWrite(st,edit(n=>{n.inbox[1].read=true;}),commenter),/don’t have access/);
  assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.inbox[0].read=true;n.inbox[2].read=true;}),commenter));
+ // FRM-01: nobody can write into someone else's inbox, or sign an item with another name.
+ const editor=bob([sh('workspace','w1','editor')]),forge=x=>edit(n=>{n.inbox.push({id:'f1',at:'2026-12-04T00:00:00Z',read:false,...x});});
+ assert.throws(()=>checkWrite(st,forge({to:'Ada',by:'Bob',text:'Approved'}),editor),/mark your own notifications read/,'no request: refused');
+ assert.throws(()=>checkWrite(st,forge({to:'Ada',by:'Dana Whitaker',text:'Approved'}),editor),/your own name/,'forged sender: refused');
+ assert.throws(()=>checkWrite(st,forge({to:'Ada',by:'Dana Whitaker',sheetId:'s1',rowId:'s1-r1',requestId:'q1',kind:'response'}),commenter),/your own name/);
+ assert.throws(()=>checkWrite(st,forge({to:'Eve',by:'Bob',sheetId:'s1',rowId:'s1-r1',requestId:'q1',kind:'response'}),commenter),/mark your own/,'a responder only tells the request’s creator');
+ assert.throws(()=>checkWrite(st,forge({to:'Ada',by:'Bob',sheetId:'s1',rowId:'s1-r1',requestId:'q1',kind:'mention'}),commenter),/mark your own/,'mentions are written by the server');
+ assert.throws(()=>checkWrite(st,edit(n=>{n.inbox.push({id:'f2',to:'Ada',by:'Bob',text:'x'});n.inbox[0].to='Ada';}),editor),/mark your own/,'re-addressing an item: refused');
+ assert.throws(()=>checkWrite(st,edit(n=>{n.inbox[0].text='changed';}),editor),/mark your own/,'only read may change');
+ assert.doesNotThrow(()=>checkWrite(st,forge({to:'Bob',by:'Bob',text:'note to self'}),editor));
+ // A request's creator tells its assignees; the request must carry the creator's own name.
+ const ask=(by,to)=>edit(n=>{n.requests.push({id:'q9',sheetId:'s1',rowId:'s1-r2',by,assignees:['Ada'],status:'Open',responses:[]});n.inbox.push({id:'f3',sheetId:'s1',rowId:'s1-r2',requestId:'q9',kind:'update',to,by:'Bob',text:'Update please'});});
+ assert.doesNotThrow(()=>checkWrite(st,ask('Bob','Ada'),editor));
+ assert.throws(()=>checkWrite(st,ask('Bob','Eve'),editor),/mark your own/,'only the people the request was sent to');
+ assert.throws(()=>checkWrite(st,ask('Dana Whitaker','Ada'),editor),/request must be sent under your own name/);
  // People: only your own notification settings.
  assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.people[0].notify={digest:false};}),commenter));
  assert.throws(()=>checkWrite(st,edit(n=>{n.people[1].notify={digest:false};}),commenter),/your own notification/);

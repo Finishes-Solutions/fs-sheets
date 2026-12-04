@@ -39,3 +39,9 @@ body{background:#f8f8f8}.sidebar{width:264px;min-width:264px;background:#fcfcfc;
 
 .planning-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.planning-stats strong{font-size:26px;overflow-wrap:normal;word-break:normal}.top-actions>button[data-action="local-inbox"],.top-actions>button[data-action="help"]{display:none}@media(min-width:1600px){.planning-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
+
+/* FLD-01: saves waiting for a connection. Shown on every screen size (the top-bar status is hidden on phones). */
+.offline-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 14px;border-radius:999px;background:#222;color:#fff;font-size:12px;font-weight:600;line-height:1.35;box-shadow:0 4px 16px #00000022}
+.offline-banner::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#bdbdbd}
+.offline-banner[hidden]{display:none}
+@media print{.offline-banner{display:none}}

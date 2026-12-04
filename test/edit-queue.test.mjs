@@ -6,7 +6,7 @@ import {createEditQueue} from '../public/edit-queue.mjs';
 function harness({rejectWith}={}){
  let serverState={rows:[{id:'a',v:1}],activity:[]},revision=1,ids=0;const sent=[];let state=structuredClone(serverState);const gates=[];
  const q=createEditQueue({getState:()=>state,setState:v=>{state=v;},newId:()=>'id'+(++ids),
-  send:async(next,label)=>{sent.push(label);await new Promise(r=>gates.push(r));if(rejectWith?.(label)){const e=Error('rejected '+label);e.status=rejectWith(label);throw e;}
+  send:async(next,label)=>{sent.push(label);await new Promise(r=>gates.push(r));{const r=rejectWith?.(label);if(r){const e=Error('rejected '+label);if(typeof r==='object')Object.assign(e,r);else e.status=r;throw e;}}
    const saved=structuredClone(next);saved.activity=[...serverState.activity,label];serverState=saved;revision++;return structuredClone(saved);}});
  const release=async()=>{while(!gates.length)await new Promise(r=>setImmediate(r));gates.shift()();await new Promise(r=>setImmediate(r));};
  return {q,get state(){return state;},get server(){return serverState;},setServer(v){serverState=structuredClone(v);revision++;},sent,release,get revision(){return revision;}};
@@ -81,4 +81,19 @@ test('a failing edit queued behind others leaves the display intact',async()=>{
  assert.equal(h.q.pending,1);
  await h.release();
  assert.equal(h.server.rows[0].v,2);
+});
+
+test('FLD-01: a save that never reaches the server is held, shown, and resent in order on retry',async()=>{
+ let offline=true;const h=harness({rejectWith:()=>offline?{network:true,status:0}:null});
+ const p1=h.q.mutate('status',n=>{n.rows[0].v='Closed';});
+ await h.release();assert.equal(await p1,false);
+ assert.equal(h.q.held,true);assert.equal(h.q.heldReason,'offline');
+ const p2=h.q.mutate('location',n=>{n.rows[0].loc='Unit 202';});assert.equal(await p2,false);
+ assert.equal(h.q.pending,2,'nothing is dropped');assert.equal(h.state.rows[0].v,'Closed');assert.equal(h.state.rows[0].loc,'Unit 202');
+ assert.deepEqual(h.server.rows[0],{id:'a',v:1},'the server has not seen them yet');
+ // Still offline: retrying holds them again.
+ const r1=h.q.retryHeld();await h.release();await r1;assert.equal(h.q.held,true);assert.equal(h.q.pending,2);
+ offline=false;const r2=h.q.retryHeld();await h.release();await h.release();await r2;
+ assert.equal(h.q.held,false);assert.equal(h.q.pending,0);assert.deepEqual(h.server.activity,['status','location']);
+ assert.equal(h.server.rows[0].v,'Closed');assert.equal(h.server.rows[0].loc,'Unit 202');
 });

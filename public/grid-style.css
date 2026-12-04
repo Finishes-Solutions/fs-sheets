@@ -1,0 +1,134 @@
+/* v0.17 grid style ("A + C" from the 2026-12-03 table-style canvas): the sheet grid on a soft card, with no column
+   lines, faint lines between rows, a quiet header, status pills, and an outline that stays readable at any depth.
+   Loaded after sheet-layout.css; every rule is scoped to table.grid.grid-soft (the sheet grid) so planning grids
+   and printing keep their own look. */
+.page-sheet .grid-scroll{margin:0 14px;border:1px solid #ebebeb;border-radius:12px;box-shadow:0 1px 2px #1414140d,0 4px 16px #1414140a}
+.page-sheet .grid.grid-soft{font-size:13px;color:#262626}
+
+/* Lines: rows only, very light. The header is white with small capital labels. */
+.page-sheet .grid.grid-soft th,.page-sheet .grid.grid-soft td{border-right:0;border-bottom:1px solid #f1f1f1}
+.page-sheet .grid.grid-soft th{background:#fff;border-bottom:1px solid #e8e8e8;color:#6b6b6b}
+.page-sheet .grid.grid-soft th[data-grid-col]:hover{box-shadow:inset -1px 0 #e4e4e4}
+.page-sheet .grid.grid-soft .column-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;line-height:15px}
+.page-sheet .grid.grid-soft .column-icon{opacity:.45}
+
+/* Frozen columns on the left: white, divided from the data by one hairline. */
+.page-sheet .grid.grid-soft .row-select,.page-sheet .grid.grid-soft .row-num,.page-sheet .grid.grid-soft .row-tools-cell,
+.page-sheet .grid.grid-soft th.row-select,.page-sheet .grid.grid-soft th.row-num,.page-sheet .grid.grid-soft th.row-tools-head{background:#fff}
+.page-sheet .grid.grid-soft .row-tools-cell,.page-sheet .grid.grid-soft .row-tools-head{box-shadow:inset -1px 0 #efefef}
+.page-sheet .grid.grid-soft .row-number-button{color:#767676}
+
+/* Row height 34 px (was 28). */
+.page-sheet .grid.grid-soft td{height:34px}
+.page-sheet .grid.grid-soft td.cell .cell-inner,.page-sheet .grid.grid-soft .cell-inner{min-height:33px}
+.page-sheet .grid.grid-soft td.cell input.cell-input:not([type=checkbox]),.page-sheet .grid.grid-soft td.cell textarea.cell-wrap,
+.page-sheet .grid.grid-soft td.cell select.cell-input,.page-sheet .grid.grid-soft td.cell .cell-select{height:33px;min-height:33px;padding:6px 10px;font-size:13px}
+/* GRD-02: with Wrap text on, long text grows the row (up to 240 px) instead of being cut at one line. */
+.page-sheet .wrap-enabled .grid.grid-soft td.cell textarea.cell-wrap{height:auto;min-height:33px;max-height:240px;field-sizing:content;line-height:20px}
+.page-sheet .grid.grid-soft .formula-value{padding:6px 10px;font-size:13px}
+.page-sheet .grid.grid-soft .row-number-button,.page-sheet .grid.grid-soft .row-tool,.page-sheet .grid.grid-soft .date-control{height:33px}
+.page-sheet .wrap-clipped .grid.grid-soft .cell-inner,.page-sheet .wrap-clipped .grid.grid-soft td.cell .cell-inner{height:33px}
+.page-sheet .wrap-clipped .grid.grid-soft td.cell textarea.cell-wrap{height:33px;max-height:33px}
+.page-sheet .grid.grid-soft input[type=checkbox]{accent-color:#555}
+
+/* Hover and selection. Cells with their own fill (cell formatting) keep it. */
+.page-sheet .grid.grid-soft tbody tr:hover td{background-color:#fafafa}
+.page-sheet .grid.grid-soft .row-selected td,.page-sheet .grid.grid-soft .row-selected .row-num,.page-sheet .grid.grid-soft .row-selected .row-select,
+.page-sheet .grid.grid-soft .row-selected .row-tools-cell{background-color:#f3f6fb}
+.page-sheet .grid.grid-soft td.cell.active-cell,.page-sheet .grid.grid-soft td.cell:focus-within{outline:2px solid #555;outline-offset:-2px}
+
+/* Dropdown values as rounded pills, coloured by meaning (complete, in progress, review, high/blocked, other).
+   The grid draws a .cell-select button over a hidden <select>; both are styled so either form looks the same. */
+.page-sheet .grid.grid-soft td.cell[data-tone] .cell-select,.page-sheet .grid.grid-soft td.cell[data-tone] select.cell-input:not(.native-select-source){display:inline-flex;align-items:center;gap:4px;width:auto;max-width:calc(100% - 12px);height:24px;min-height:24px;margin:0 6px;padding:0 10px 0 12px;border:0;border-radius:999px;font-size:12px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;appearance:none;-webkit-appearance:none;cursor:pointer}
+.page-sheet .grid.grid-soft td.cell[data-tone=gray] :is(.cell-select,select.cell-input){background:#f0f0f0;color:#3f3f3f}
+.page-sheet .grid.grid-soft td.cell[data-tone=green] :is(.cell-select,select.cell-input){background:#e9f7ef;color:#1f7a45}
+.page-sheet .grid.grid-soft td.cell[data-tone=blue] :is(.cell-select,select.cell-input){background:#eef4ff;color:#2f5bb7}
+.page-sheet .grid.grid-soft td.cell[data-tone=amber] :is(.cell-select,select.cell-input){background:#fff4e0;color:#8a5a00}
+.page-sheet .grid.grid-soft td.cell[data-tone=rose] :is(.cell-select,select.cell-input){background:#fdecec;color:#b42318}
+.page-sheet .grid.grid-soft td.cell[data-tone]:has(select option[value=""]:checked) :is(.cell-select,select.cell-input){background:transparent;color:transparent;padding:0 6px}
+.page-sheet .grid.grid-soft td.cell[data-tone] .cell-select:hover{filter:brightness(.97)}
+.page-sheet .grid.grid-soft td.cell[data-tone] .cell-select:focus-visible{outline:2px solid #555;outline-offset:1px}
+
+/* Outline. Parent rows: top level is a light band in semibold, deeper parents medium weight. */
+.page-sheet .grid.grid-soft tr.tree-top td{background-color:#fafafa}
+.page-sheet .grid.grid-soft tr.tree-top td:has(>.tree-cell){font-weight:600}
+.page-sheet .grid.grid-soft tr.tree-parent:not(.tree-top) td:has(>.tree-cell){font-weight:500}
+/* One guide line per level, centred under the parent's chevron: 20 px steps for levels 1–6, 10 px after that. */
+.page-sheet .grid.grid-soft td.cell .cell-inner.tree-indented{
+ background-image:repeating-linear-gradient(to right,transparent 0 9.5px,#e2e2e2 9.5px 10.5px,transparent 10.5px 20px),repeating-linear-gradient(to right,transparent 0 9px,#e2e2e2 9px 10px);
+ background-size:var(--tree-a) 100%,var(--tree-b) 100%;background-position:6px 0,calc(6px + var(--tree-a)) 0;background-repeat:no-repeat}
+.page-sheet .grid.grid-soft .tree-toggle{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;min-width:20px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:#5c5c5c;cursor:pointer}
+.page-sheet .grid.grid-soft .tree-toggle:hover{background:#ececec;color:#111}
+.page-sheet .grid.grid-soft .tree-toggle svg{transition:transform .12s}
+.page-sheet .grid.grid-soft .tree-toggle.closed svg{transform:rotate(-90deg)}
+.page-sheet .grid.grid-soft .tree-spacer{flex:none;width:20px}
+.page-sheet .grid.grid-soft .tree-level{flex:none;margin-left:3px;padding:0 5px;border-radius:4px;background:#efefef;color:#5c5c5c;font-size:10px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
+.page-sheet .grid.grid-soft .tree-hidden{flex:none;margin:0 8px 0 4px;padding:0 7px;border-radius:999px;background:#efefef;color:#5c5c5c;font-size:11px;font-weight:500;line-height:18px}
+.page-sheet .grid.grid-soft .tree-hidden::before{content:"+"}
+
+/* Path to the focused row, above the grid. CEL-01: one line of fixed height that never wraps, so selecting a row
+   never moves the grid; a long path scrolls sideways inside the bar. Outline tools sit at its right end. */
+.page-sheet .grid-path{display:flex;align-items:center;gap:8px;flex:none;margin:0 14px 8px;padding:0 4px 0 8px;height:34px;box-sizing:border-box;font-size:12px;color:#5c5c5c;background:#fff;border:1px solid #ebebeb;border-radius:10px;overflow:hidden}
+.page-sheet .grid-path[hidden]{display:none}
+.grid-path-trail{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:2px;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.grid-path-trail::-webkit-scrollbar{display:none}
+.grid-path-label{flex:none;color:#6b6b6b;padding:0 4px}
+.grid-path-crumb,.grid-path-more{flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:transparent;padding:3px 8px;font:inherit;color:#5c5c5c;cursor:pointer}
+.grid-path-crumb.current{max-width:320px}
+.grid-path-more{flex:none;color:#6b6b6b}
+.grid-path-crumb:hover,.grid-path-more:hover{background:#f2f2f2;color:#222}
+.grid-path-crumb.current{background:#f0f0f0;color:#222;font-weight:600}
+.grid-path-sep{flex:none;color:#9a9a9a}
+.grid-path-tools{flex:none;display:flex;gap:2px;padding-left:6px;border-left:1px solid #efefef}
+.grid-path-tool{border:0;border-radius:6px;background:transparent;padding:4px 8px;font-size:12px;color:#5c5c5c}
+.grid-path-tool:hover{background:#f2f2f2;color:#222}
+
+@media (max-width:700px){.page-sheet .grid-scroll{margin:0;border-radius:0;border-left:0;border-right:0;box-shadow:none}.page-sheet .grid-path{margin:0 0 6px;border-radius:0}}
+@media print{.page-sheet .grid-scroll{margin:0;border:0;border-radius:0;box-shadow:none}.grid-path{display:none!important}
+ .page-sheet .grid.grid-soft{font-size:9px}
+ .page-sheet .grid.grid-soft th,.page-sheet .grid.grid-soft td{border-right:1px solid #ddd;border-bottom:1px solid #ddd}
+ /* GRD-02: the soft grid prints at the small print size, wrapping, without checkboxes, row icons or menu dots. */
+ .page-sheet .grid.grid-soft td{height:auto}
+ .page-sheet .grid.grid-soft .cell-inner,.page-sheet .wrap-clipped .grid.grid-soft .cell-inner,.page-sheet .wrap-clipped .grid.grid-soft td.cell .cell-inner{height:auto;min-height:20px}
+ .page-sheet .grid.grid-soft td.cell input.cell-input:not([type=checkbox]),.page-sheet .grid.grid-soft td.cell textarea.cell-wrap,.page-sheet .wrap-clipped .grid.grid-soft td.cell textarea.cell-wrap,
+ .page-sheet .grid.grid-soft td.cell select.cell-input,.page-sheet .grid.grid-soft td.cell .cell-select,.page-sheet .grid.grid-soft .formula-value{height:auto;min-height:20px;max-height:none;padding:2px 4px;font-size:9px;line-height:13px;white-space:pre-wrap;field-sizing:content}
+ .page-sheet .grid.grid-soft td.cell[data-tone] .cell-select{height:auto;min-height:0;line-height:13px;padding:1px 6px;margin:2px;font-size:9px}
+ /* Columns share the page width instead of keeping their screen widths (which ran off the right edge). */
+ .page-sheet table.grid.grid-soft{width:100%!important;zoom:1!important;table-layout:auto}
+ .page-sheet .grid.grid-soft th[data-grid-col]{width:auto!important;min-width:0!important}
+ .page-sheet .grid.grid-soft td.cell input.cell-input:not([type=checkbox]){width:100%;min-width:0}
+ .page-sheet .grid.grid-soft :is(.row-number-button,.row-tool,.date-control){height:auto;min-height:0;font-size:9px}
+ .page-sheet .grid.grid-soft .column-label{font-size:8px}
+ .page-sheet .grid.grid-soft :is(.row-select,.row-tools-cell,.row-tools-head,.row-detail,th.row-detail,.tree-toggle,.date-picker-trigger,.column-menu-button,.cell-hyperlink){display:none!important}
+ .page-sheet .grid.grid-soft td.cell input.cell-input::placeholder{color:transparent}}
+
+/* FLD-06: touch screens (phones, tablets). Finger-sized rows and controls, row icons always visible, a taller
+   path bar. The chevron keeps its 20 px slot (the guide lines are centred on it) but takes taps over 36 px. */
+@media (pointer:coarse){
+ .page-sheet .grid.grid-soft td{height:44px}
+ .page-sheet .grid.grid-soft .cell-inner,.page-sheet .grid.grid-soft td.cell .cell-inner{min-height:43px}
+ .page-sheet .grid.grid-soft td.cell input.cell-input:not([type=checkbox]),.page-sheet .grid.grid-soft td.cell textarea.cell-wrap,
+ .page-sheet .grid.grid-soft td.cell select.cell-input,.page-sheet .grid.grid-soft td.cell .cell-select,
+ .page-sheet .grid.grid-soft .row-number-button,.page-sheet .grid.grid-soft .row-tool,.page-sheet .grid.grid-soft .date-control{height:43px;min-height:43px;font-size:14px}
+ .page-sheet .wrap-clipped .grid.grid-soft .cell-inner,.page-sheet .wrap-clipped .grid.grid-soft td.cell .cell-inner,.page-sheet .wrap-clipped .grid.grid-soft td.cell textarea.cell-wrap{height:43px;max-height:43px}
+ .page-sheet .wrap-enabled .grid.grid-soft td.cell textarea.cell-wrap{height:auto;min-height:43px;max-height:240px}
+ .page-sheet .grid.grid-soft td.cell[data-tone] .cell-select,.page-sheet .grid.grid-soft td.cell[data-tone] select.cell-input:not(.native-select-source){height:32px;min-height:32px;line-height:32px;font-size:14px;padding:0 12px 0 14px}
+ .page-sheet .grid.grid-soft td.row-select input.row-check,.page-sheet .grid.grid-soft th.row-select input[type=checkbox],.page-sheet .grid.grid-soft td.cell input[type=checkbox]{flex-basis:22px;width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;max-height:22px}
+ .page-sheet .grid.grid-soft .tree-toggle{position:relative;height:36px}
+ .page-sheet .grid.grid-soft .tree-toggle::after{content:"";position:absolute;inset:0 -8px}
+ .page-sheet .grid.grid-soft tr :is(.date-picker-trigger,.row-open){opacity:1}
+ .page-sheet .grid.grid-soft .row-open{min-width:36px;min-height:36px}
+ .page-sheet .grid-path{height:44px}
+ .grid-path-crumb,.grid-path-more,.grid-path-tool{min-height:36px;padding:0 10px;font-size:13px}
+}
+
+/* Quieter empty cells and row icons: the date hint and the calendar / open-row icons show fully on hover or focus. */
+.page-sheet .grid.grid-soft td.cell input.cell-input::placeholder{color:transparent}
+.page-sheet .grid.grid-soft td.cell input.cell-input:focus::placeholder,.page-sheet .grid.grid-soft tr:hover td.cell input.cell-input::placeholder{color:#a3a3a3}
+.page-sheet .grid.grid-soft .date-picker-trigger,.page-sheet .grid.grid-soft .row-open{opacity:.3;transition:opacity .12s}
+.page-sheet .grid.grid-soft tr:hover :is(.date-picker-trigger,.row-open),.page-sheet .grid.grid-soft :is(.date-picker-trigger,.row-open):focus-visible{opacity:1}
+/* An empty dropdown shows nothing until the row is hovered or the cell focused (GRD-06: the colour is set on the
+   rule above, which has the same weight as the tone colours). */
+.page-sheet .grid.grid-soft tr:hover td.cell[data-tone]:has(select option[value=""]:checked) :is(.cell-select,select.cell-input),
+.page-sheet .grid.grid-soft td.cell[data-tone]:has(select option[value=""]:checked):focus-within :is(.cell-select,select.cell-input),
+.page-sheet .grid.grid-soft td.cell.active-cell[data-tone]:has(select option[value=""]:checked) :is(.cell-select,select.cell-input){color:#9a9a9a}

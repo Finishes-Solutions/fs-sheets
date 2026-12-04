@@ -98,6 +98,11 @@ let paintQueued=false;const repaint=()=>{if(paintQueued)return;paintQueued=true;
 
 // ---- uploading ----
 const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+// FLD-01: no signal is not a failure. The file stays in the upload list, marked as waiting, and is sent when the
+// browser is back online (or a later try gets through). Cancelling still works.
+const isOffline=e=>e instanceof TypeError||e?.network===true;
+const untilOnline=ms=>new Promise(ok=>{const t=setTimeout(done,ms);function done(){clearTimeout(t);removeEventListener('online',done);ok();}addEventListener('online',done);});
+async function whenOnline(job,fn){for(let n=0;;n++){if(job.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});try{const x=await fn();if(job.note.startsWith('Offline'))job.note='';return x;}catch(e){if(!isOffline(e)||job.cancelled)throw e;job.note='Offline · will upload when the connection returns';repaint();await untilOnline(Math.min(15000,1000*2**Math.min(n,4)));}}}
 async function api(method,url,body){const r=await fetch(url,{method,headers:headers(body!==undefined?{'Content-Type':'application/json'}:{}),body:body!==undefined?JSON.stringify(body):undefined});const x=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(x.error||`Upload failed (${r.status})`),{status:r.status,data:x});return x;}
 // One chunk with upload progress (fetch can't report it). Resolves {status, body}.
 function putChunk(id,offset,blob,onProgress,job){
@@ -110,7 +115,7 @@ export async function uploadFile(file,target,{onProgress=()=>{}}={}){
  job.cancel=()=>{job.cancelled=true;job.xhr?.abort();};
  active.set(job.n,job);repaint();
  try{
-  const start=await api('POST','/api/uploads',{name:file.name,size:file.size,...target});job.id=start.id;
+  const start=await whenOnline(job,()=>api('POST','/api/uploads',{name:file.name,size:file.size,...target}));job.id=start.id;
   const chunk=start.chunkBytes||8*1024*1024;let offset=0,failures=0;
   while(offset<file.size){
    if(job.cancelled)throw Object.assign(Error('Cancelled'),{cancelled:true});
@@ -123,14 +128,14 @@ export async function uploadFile(file,target,{onProgress=()=>{}}={}){
     else throw Object.assign(Error(r.body.error||`Upload failed (${r.status})`),{status:r.status});
    }catch(e){
     if(!e.network||job.cancelled)throw e;
-    if(++failures>8)throw Error('The connection keeps dropping. Try again later.');
-    job.note=`Connection lost, retrying (${failures})…`;repaint();await wait(Math.min(15000,800*2**failures));
-    try{const s=await api('GET',`/api/uploads/${start.id}`);offset=s.offset;}catch(e2){if(e2.status===404||e2.status===410)throw Error('The upload expired. Try again.');}
+    if(navigator.onLine===false){job.note='Offline · will upload when the connection returns';repaint();await untilOnline(60000);}
+    else{if(++failures>8)throw Error('The connection keeps dropping. Try again later.');job.note=`Connection lost, retrying (${failures})…`;repaint();await wait(Math.min(15000,800*2**failures));}
+    try{const s=await whenOnline(job,()=>api('GET',`/api/uploads/${start.id}`));offset=s.offset;}catch(e2){if(e2.status===404||e2.status===410)throw Error('The upload expired. Try again.');if(e2.cancelled)throw e2;}
    }
    job.sent=offset;repaint();
   }
   job.note='Finishing…';repaint();
-  const rec=await api('POST',`/api/uploads/${start.id}/complete`,{});
+  const rec=await whenOnline(job,()=>api('POST',`/api/uploads/${start.id}/complete`,{}));
   // A thumbnail made here, sent alongside (never needed for the upload to count).
   try{const t=await makeThumbnail(file);if(t){const r=await fetch(`/api/files/${rec.id}/thumb`,{method:'PUT',headers:headers({'Content-Type':t.type||'image/jpeg'}),body:t});if(r.ok){rec.hasThumb=true;rec.thumbUrl=thumbUrl(rec.id);}}}catch{}
   return rec;

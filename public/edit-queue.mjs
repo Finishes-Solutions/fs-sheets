@@ -4,8 +4,10 @@
 // Each save is rebuilt from the latest confirmed state at its turn, so server-added metadata,
 // activity and automation results are never overwritten by a stale client copy.
 // Edits that create ids (new rows, columns) receive the same ids every time they are replayed.
+// FLD-01: a save that never reached the server (no signal, server down) is kept, not dropped.
+export const isNetworkError=e=>!!e&&(e.network===true||e.status===0);
 export function createEditQueue({getState,setState,send,clone=structuredClone,newId=()=>crypto.randomUUID(),onChange=()=>{},onConflict=()=>{},onError=()=>{}}){
- let confirmed=null,chain=Promise.resolve(),conflict=null,replay=null,held=false;// held: a save got 401 (signed out); edits stay queued and shown until retryHeld()
+ let confirmed=null,chain=Promise.resolve(),conflict=null,replay=null,held=false,heldReason=null;// held: a save got 401 (signed out) or never reached the server (offline, FLD-01); edits stay queued and shown until retryHeld()
  const pending=[];
  const id=()=>{if(!replay)return newId();if(replay.i<replay.ids.length)return replay.ids[replay.i++];const v=newId();replay.ids.push(v);replay.i++;return v;};
  const apply=(op,target)=>{replay={ids:op.ids,i:0};try{op.fn(target);}finally{replay=null;}};
@@ -17,15 +19,16 @@ export function createEditQueue({getState,setState,send,clone=structuredClone,ne
   const next=clone(confirmed);
   try{apply(op,next);}catch(e){drop(op);rebuild();throw e;}
   try{const saved=await send(next,op.label,confirmed);confirmed=saved;drop(op);rebuild();return true;}
-  catch(e){if(e.status===401){held=true;op.held=true;onChange();onError(e);return false;}if(e.status===409){conflict=next;onConflict(next,e);}drop(op);rebuild();onError(e);return false;}
+  catch(e){const offline=isNetworkError(e);if(e.status===401||offline){const first=!held;held=true;heldReason=offline?'offline':'signed-out';op.held=true;onChange();if(first||!offline)onError(e);return false;}if(e.status===409){conflict=next;onConflict(next,e);}drop(op);rebuild();onError(e);return false;}
  }
  return {
   id,
   get pending(){return pending.length;},
   get conflict(){return conflict;},
   get held(){return held;},
+  get heldReason(){return held?heldReason:null;},
   // After signing in again: send the held edits, in order.
-  retryHeld(){if(!held)return chain;held=false;const ops=pending.filter(op=>op.held);for(const op of ops){delete op.held;const result=chain.then(()=>run(op));chain=result.catch(()=>false);}onChange();return chain;},
+  retryHeld(){if(!held)return chain;held=false;heldReason=null;const ops=pending.filter(op=>op.held);for(const op of ops){delete op.held;const result=chain.then(()=>run(op));chain=result.catch(()=>false);}onChange();return chain;},
   clearConflict(){conflict=null;},
   // Use when the server state changes outside the queue (undo/redo, reload) while edits may be pending.
   replaceConfirmed(next){if(pending.length){confirmed=next;rebuild();}else{setState(next);onChange();}},
