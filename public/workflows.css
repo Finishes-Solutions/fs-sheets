@@ -1,0 +1,61 @@
+/* UI/UX review 4: workflow builder, run history, requests (FRM-02/03/06/08) and the Inbox (FRM-04). Loaded by workflows-ui.mjs. */
+
+/* Inbox: unread count on every Inbox button */
+[data-action="local-inbox"]{position:relative}
+.inbox-badge{position:absolute;top:4px;right:4px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#d92d20;color:#fff;font:600 10px/17px -apple-system,"Segoe UI",sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #222}
+.inbox-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:4px 0 6px}
+.inbox-chips{display:flex;gap:6px;flex-wrap:wrap}
+.inbox-chip{border:1px solid #d4d4d4;background:#fff;color:#333;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
+.inbox-chip b{font-weight:600;color:#777;margin-left:3px}
+.inbox-chip.is-on{background:#222;border-color:#222;color:#fff}
+.inbox-chip.is-on b{color:#fff}
+.inbox-item .inbox-text{margin:0 0 3px}
+.inbox-where{display:flex;align-items:center;gap:5px;margin:0 0 4px;font-size:12px;color:#444}
+.inbox-where b{font-weight:600}
+.inbox-where .icon{flex:none;color:#888}
+.inbox-status{font-size:11px;padding:2px 8px;border-radius:999px;background:#f1f1f1;color:#555;white-space:nowrap}
+.inbox-status.is-open{background:#fff4e5;color:#8a4b00}
+.inbox-status.is-approved,.inbox-status.is-submitted{background:#e8f5ec;color:#1d6b38}
+.inbox-status.is-declined{background:#fdecec;color:#a11b1b}
+@media (max-width:640px){.inbox-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}.inbox-chip{flex:none}.inbox-item{flex-wrap:wrap}.inbox-item>div{min-width:100%}}
+
+/* Workflow builder */
+.wf-builder[data-trigger="added"] .wf-trigger-col,.wf-builder[data-trigger="added"] .wf-trigger-value,.wf-builder:not([data-trigger="change"]) .wf-trigger-value{display:none}
+.wf-builder:not([data-trigger="date"]) .wf-trigger-date{display:none}
+.workflow-action{border:1px solid #e5e5e5;border-radius:10px;padding:12px 14px;margin:0 0 12px}
+.workflow-action:not([data-type="set"]) .wf-set{display:none}
+.workflow-action:not([data-type="notify"]):not([data-type="update"]):not([data-type="approval"]) .wf-send{display:none}
+.workflow-action:not([data-type="update"]):not([data-type="approval"]) .wf-request{display:none}
+.workflow-action:not([data-type="update"]) .wf-only-update{display:none}
+.workflow-action:not([data-type="approval"]) .wf-only-approval{display:none}
+.wf-pick{border:1px solid #ececec;border-radius:8px;padding:8px 10px 10px;margin:8px 0}
+.wf-pick legend{font-size:12px;font-weight:600;padding:0 4px}
+.wf-group{margin-top:4px}
+.wf-group>small{display:block;color:#777;font-size:11px;margin:4px 0}
+.wf-checks{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
+.wf-check{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd;border-radius:999px;padding:4px 10px 4px 7px;font-size:12px;cursor:pointer;background:#fff}
+.wf-check input{margin:0}
+.wf-check:has(input:checked){background:#222;color:#fff;border-color:#222}
+.wf-message{display:grid;grid-template-columns:1fr 210px;gap:0 10px}
+.wf-message .hint{grid-column:1/-1;margin-top:0}
+@media (max-width:640px){.wf-message{grid-template-columns:1fr}}
+.wf-warn{color:#8a4b00;background:#fff4e5;border-radius:6px;padding:6px 9px;font-size:12px;margin:6px 0 0}
+.wf-warnings{border:1px solid #f0c27b;background:#fff8ec;color:#5c3700;border-radius:8px;padding:10px 14px;margin-top:10px;font-size:13px}
+.wf-warnings ul{margin:6px 0;padding-left:18px}
+.wf-warnings p{margin:0;font-weight:600}
+
+/* Workflow list and run history */
+.wf-card-actions{display:flex;gap:6px;flex-wrap:wrap}
+.rule-card.wf-needs{border-left:3px solid #d97706;padding-left:12px}
+.wf-attention{margin:6px 0 0;color:#8a4b00;font-size:12px}
+.wf-attention-count{color:#8a4b00;font-weight:600}
+.wf-readonly-note{background:#f5f5f5;border-radius:8px;padding:9px 12px;font-size:13px;color:#444}
+.wf-runs-wrap{overflow:auto;max-height:60vh}
+.wf-runs{width:100%;border-collapse:collapse;font-size:12px}
+.wf-runs th,.wf-runs td{text-align:left;padding:7px 8px;border-bottom:1px solid #eee;vertical-align:top}
+.wf-runs th{font-weight:600;color:#555;position:sticky;top:0;background:#fff}
+.wf-run-bad td:last-child{color:#a11b1b}
+
+/* Requests */
+.wf-decision select{font-weight:600}
+.wf-star{color:#d92d20}

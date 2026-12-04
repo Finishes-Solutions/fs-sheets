@@ -22,6 +22,7 @@ let current={page:'',sheet:null},lastRevision=null,refreshTimer=0;
 
 const role=s=>roleOnSheet(s,{user:currentUser(),info});
 export const accessRole=s=>role(s);
+export const accessInfo=()=>info;// review 4 nav: workspace roles for create rights and the sidebar menus
 export const accessReadOnly=s=>isReadOnlyRole(role(s));
 export const noAccessTitle=v=>v===NO_ACCESS?NO_ACCESS_TITLE:'';
 // A read-only cell for viewers and commenters (formula errors keep their style; #NO ACCESS explains itself).
