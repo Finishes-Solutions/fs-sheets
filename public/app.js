@@ -7,6 +7,7 @@ import {preferredWorkspaceId,resolveLocation} from '/lib/navigation.mjs';
 import {buildPath,parsePath,parseLegacyHash} from '/lib/routes.mjs';
 import {initCommandPalette,openPalette} from '/command-palette.mjs';// v0.13 search: ⌘K palette
 import {initAdmin,adminPage,adminNavVisible,adminTab,setAdminTab,openShareDialog} from '/admin.mjs'; // v0.13 admin: Admin area + Share dialog
+import {adminChrome} from '/admin.mjs';// UI/UX review 4 ADM-05/07: Admin sidebar and breadcrumb, Share on dashboards, reports, forms and folders
 import {scheduleSheet,captureBaseline} from '/lib/scheduling.mjs';
 import {upsertTable,snapshotTable,scenarioSummary,recommendSelection,fieldPolicy} from '/lib/advanced-planning.mjs';
 import {portfolioMetrics,scenarioState,viewRows} from '/lib/planning.mjs';
@@ -322,6 +323,7 @@ function render(){
  if(document.body.classList.contains('tv-mode'))tvClock();
  try{paintPresence();}catch{}
  applyAccessUI({page,sheet:sheet(),revision});// v0.14 access: view-only badge and guards for the open sheet
+ adminChrome({page,dashboardId,reportId});// ADM-05/07
  {const next=buildPath({page,sheetId,reportId,dashboardId,planningSelection,adminTab:adminTab()/* v0.13 admin */});if(location.pathname!==next||location.hash){if(routeReady&&location.pathname!==next)history.pushState(null,'',next);else history.replaceState(null,'',next);}routeReady=true;}
 }
 

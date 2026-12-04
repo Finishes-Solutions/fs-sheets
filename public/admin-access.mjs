@@ -4,6 +4,7 @@
 import {ROLES,ROLE_LABELS,roleLabel,grantableRoles,canManageRole,initials} from './admin-helpers.mjs';
 import {decideRequest} from './access-ui.mjs';
 import {ROLE_SHORT,matrixColumns,matrixRows,viaText} from './access-helpers.mjs';
+import {collapsedCell} from './admin-fix4-helpers.mjs';// ADM-02
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let d={api:async()=>({}),openDialog:()=>{},paint:()=>{},paintShare:()=>{},reloadShare:async()=>{},users:()=>({status:'idle',list:[]}),loadUsers:()=>{},share:()=>({}),isSysAdmin:()=>false,toast:m=>console.info(m),ic:()=>'',stateBox:()=>'',st:()=>({workspaces:[],sheets:[]})};
@@ -40,17 +41,36 @@ function membersDialog(g){
 function deleteDialog(g){d.openDialog({title:'Delete group',submit:'Delete group',body:`<p class="admin-lede"><b>${esc(g.name)}</b> will be deleted and everything shared with it will be unshared. Members keep the access they were given directly.</p>`,onSubmit:async()=>{await d.api('POST','/api/admin/groups/'+encodeURIComponent(g.id),{delete:true});d.toast(`Deleted ${g.name}`);await loadGroups();}});}
 
 // ---- Everyone's access
-const matrix={status:'idle',data:null,error:'',code:0,expanded:new Set(),q:''};
+const matrix={status:'idle',data:null,error:'',code:0,expanded:new Set(),q:'',ws:''};// ADM-02: ws = workspace filter
 async function loadMatrix(){matrix.status='loading';d.paint();try{matrix.data=await d.api('GET','/api/admin/access');matrix.status='ready';matrix.error='';matrix.code=0;}catch(e){matrix.status='error';matrix.error=e.message;matrix.code=e.status||0;}d.paint();}
 export const matrixHeaderActions=()=>btn(d.ic('download',15)+' Export CSV','matrix-export');
 export function matrixView(){
  if(matrix.status==='idle')queueMicrotask(loadMatrix);
  if(matrix.status!=='ready'||!matrix.data)return d.stateBox(matrix,'everyone’s access','matrix-retry').replace('data-admin-action="matrix-retry"','data-access-admin="matrix-retry"');
- const cols=matrixColumns(matrix.data,matrix.expanded),rows=matrixRows(matrix.data,matrix.q);
- const head=`<tr><th class="access-matrix-user" scope="col">Person</th>${cols.map(c=>c.type==='workspace'?`<th scope="col">${d.ic('folder',13)} ${esc(c.name)}${c.sheetCount?` <button type="button" class="access-matrix-toggle" data-access-admin="matrix-toggle" data-id="${esc(c.id)}" aria-expanded="${c.open}" title="${c.open?'Hide':'Show'} its sheets">${c.open?'▾':'▸'} ${c.sheetCount}</button>`:''}</th>`:`<th scope="col" class="is-sheet">${d.ic('sheet',12)} ${esc(c.name)}</th>`).join('')}</tr>`;
- const body=rows.map(({user:u,cell})=>`<tr class="${u.active?'':'is-inactive'}"><th class="access-matrix-user" scope="row"><div class="admin-person">${avatar(u.name)}<span><b>${esc(u.name)}</b><small>${esc(u.email)}${u.isAdmin?' · Admin':''}${u.active?'':' · Deactivated'}</small></span></div></th>${cols.map(c=>{const x=cell(c.type,c.id),cls=c.type==='sheet'?'is-sheet':'';return x?`<td class="${cls} ${x.via==='admin'?'is-admin':''}" title="${esc(roleLabel(x.role)+' · '+x.label)}"><span class="access-role">${esc(ROLE_SHORT[x.role]||x.role)}</span><span class="access-via">${esc(viaText(x))}</span></td>`:`<td class="${cls} is-none" title="No access">—</td>`;}).join('')}</tr>`).join('');
- const toolbar=`<div class="admin-toolbar"><label class="admin-search">${d.ic('search',15)}<input id="access-matrix-search" type="search" placeholder="Find a person" aria-label="Find a person" value="${esc(matrix.q)}" data-access-admin-input="matrix-q" autocomplete="off"></label>${btn(matrix.expanded.size?'Collapse all sheets':'Show all sheets','matrix-expand-all','','admin-small')}${btn('Refresh','matrix-retry','','admin-small')}</div>`;
- return toolbar+`<div class="access-legend"><span><b>Direct</b>: shared with the person</span><span><b>Group name</b>: through a group</span><span><b>via workspace</b>: a sheet inherits its workspace role</span><span><b>admin</b>: system admin</span></div><div class="access-matrix-wrap"><table class="access-matrix"><caption class="admin-sr">Everyone’s access: people by workspace and sheet</caption><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="admin-muted">Nobody matches.</td></tr>`}</tbody></table></div>`;
+ // ADM-02: a workspace filter, narrow columns, sheet-only access summed up in the workspace cell, and in the expanded
+ // view a two-row header so every sheet column keeps its workspace name.
+ const all=matrix.data,data=matrix.ws?{...all,workspaces:all.workspaces.filter(w=>w.id===matrix.ws)}:all;
+ const cols=matrixColumns(data,matrix.expanded),rows=matrixRows(all,matrix.q),anyOpen=cols.some(c=>c.type==='sheet');
+ const sheetsOf=new Map();for(const sh of all.sheets){if(!sheetsOf.has(sh.workspaceId))sheetsOf.set(sh.workspaceId,[]);sheetsOf.get(sh.workspaceId).push(sh);}
+ const toggle=c=>c.sheetCount?` <button type="button" class="access-matrix-toggle" data-access-admin="matrix-toggle" data-id="${esc(c.id)}" aria-expanded="${c.open}" title="${c.open?'Hide':'Show'} its sheets">${c.open?'▾':'▸'} ${c.sheetCount}</button>`:'';
+ const wsTh=(c,extra='')=>`<th scope="col" class="access-matrix-ws" ${extra}><span class="access-matrix-wsname" title="${esc(c.name)}">${d.ic('folder',13)} ${esc(c.name)}</span>${toggle(c)}</th>`;
+ const wsName=id=>all.workspaces.find(w=>w.id===id)?.name||'';
+ let head;
+ if(!anyOpen)head=`<tr><th class="access-matrix-user" scope="col">Person</th>${cols.map(c=>wsTh(c)).join('')}</tr>`;
+ else{
+  const top=[],second=[];
+  for(const c of cols){if(c.type==='workspace'){if(c.open){top.push(`<th scope="colgroup" class="access-matrix-group" colspan="${c.sheetCount+1}"><span class="access-matrix-sticky">${d.ic('folder',13)} ${esc(c.name)}${toggle(c)}</span></th>`);second.push(`<th scope="col" class="access-matrix-ws is-whole">Whole workspace</th>`);}else top.push(wsTh(c,'rowspan="2"'));}
+   else second.push(`<th scope="col" class="is-sheet" title="${esc(wsName(c.workspaceId)+' › '+c.name)}"><span class="access-matrix-sheet">${d.ic('sheet',12)} ${esc(c.name)}</span><small class="access-matrix-in">${esc(wsName(c.workspaceId))}</small></th>`);}
+  head=`<tr class="access-matrix-top"><th class="access-matrix-user" scope="col" rowspan="2">Person</th>${top.join('')}</tr><tr class="access-matrix-second">${second.join('')}</tr>`;
+ }
+ const cellHtml=(x,cls)=>x?`<td class="${cls} ${x.via==='admin'?'is-admin':''} ${x.via==='sheets'?'is-partial':''}" title="${esc(roleLabel(x.role)+' · '+(x.label||''))}"><span class="access-role">${esc(x.text||ROLE_SHORT[x.role]||x.role)}</span>${x.via==='sheets'?'':`<span class="access-via">${esc(viaText(x))}</span>`}</td>`:`<td class="${cls} is-none" title="No access">—</td>`;
+ const body=rows.map(({user:u,cell})=>`<tr class="${u.active?'':'is-inactive'}"><th class="access-matrix-user" scope="row"><div class="admin-person">${avatar(u.name)}<span><b>${esc(u.name)}</b><small>${esc(u.email)}${u.isAdmin?' · Admin':''}${u.active?'':' · Deactivated'}</small></span></div></th>${cols.map(c=>{
+   if(c.type==='sheet')return cellHtml(cell('sheet',c.id),'is-sheet');
+   const w=cell('workspace',c.id);return cellHtml(collapsedCell(w,(sheetsOf.get(c.id)||[]).map(sh=>cell('sheet',sh.id)).filter(Boolean)),'');
+  }).join('')}</tr>`).join('');
+ const wsFilter=`<label class="admin-filter-ws"><span class="admin-sr">Workspace</span><select id="access-matrix-ws" data-access-admin-change="matrix-ws" aria-label="Show workspace"><option value="">All workspaces (${all.workspaces.length})</option>${all.workspaces.map(w=>`<option value="${esc(w.id)}" ${matrix.ws===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select></label>`;
+ const toolbar=`<div class="admin-toolbar"><label class="admin-search">${d.ic('search',15)}<input id="access-matrix-search" type="search" placeholder="Find a person" aria-label="Find a person" value="${esc(matrix.q)}" data-access-admin-input="matrix-q" autocomplete="off"></label>${wsFilter}${btn(matrix.expanded.size?'Collapse all sheets':'Show all sheets','matrix-expand-all','','admin-small')}${btn('Refresh','matrix-retry','','admin-small')}</div>`;
+ return toolbar+`<div class="access-legend"><span><b>Direct</b>: shared with the person</span><span><b>Group name</b>: through a group</span><span><b>via workspace</b>: a sheet inherits its workspace role</span><span><b>Edit · 2 sheets</b>: no workspace role, but sheets in it are shared</span><span><b>admin</b>: system admin</span></div><div class="access-matrix-wrap"><table class="access-matrix ${anyOpen?'is-expanded':''}"><caption class="admin-sr">Everyone’s access: people by workspace and sheet</caption><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="admin-muted">Nobody matches.</td></tr>`}</tbody></table></div>`;
 }
 
 // ---- Share dialog: groups with access and pending requests
@@ -59,15 +79,20 @@ async function loadDirectory(){directory.status='loading';try{directory.list=(aw
 export function resetShareGroups(){directory.status='idle';}
 export function shareGroupsSection(){
  const s=d.share();if(s.status!=='ready')return '';
- const manage=canManageRole(s.myRole,d.isSysAdmin());if(!manage)return '';
- if(directory.status==='idle')queueMicrotask(loadDirectory);
- const roles=grantableRoles(s.myRole,d.isSysAdmin()),shared=s.groupShares||[],have=new Set(shared.map(g=>g.groupId));
- const list=shared.map(g=>{const can=roles.includes(g.role);return `<li class="admin-share-row"><span class="admin-avatar" aria-hidden="true">${d.ic('user',13)}</span><span class="admin-share-who"><b>${esc(g.groupName||'Deleted group')}</b><small>Group · ${g.memberCount} member${g.memberCount===1?'':'s'}</small></span>${can?roleSelect(g.role,`aria-label="Role for group ${esc(g.groupName)}" data-access-admin-change="group-role" data-id="${esc(g.groupId)}"`,roles):`<span class="admin-tag">${esc(roleLabel(g.role))}</span>`}${can?btn('×','group-unshare',`data-id="${esc(g.groupId)}" aria-label="Remove group ${esc(g.groupName)}" title="Remove access"`,'admin-icon-btn'):'<span class="admin-icon-btn is-placeholder"></span>'}</li>`;}).join('');
+ const manage=s.canManage||canManageRole(s.myRole,d.isSysAdmin());
+ // ADM-01: every group that reaches this item (here, or on its folder or workspace), with its members. Groups shared
+ // somewhere else are read-only here; managers can change the ones shared on this item.
+ const all=s.groups||[],nounOf={workspace:'workspace',sheet:'sheet',folder:'folder',report:'report',dashboard:'dashboard',form:'form'},noun=nounOf[s.type]||s.type;
+ if(manage&&directory.status==='idle')queueMicrotask(loadDirectory);
+ const grantable=grantableRoles(s.myRole,d.isSysAdmin()),roles=['report','dashboard','form'].includes(s.type)?grantable.filter(r=>r==='editor'||r==='viewer'):grantable,have=new Set(all.filter(g=>g.own).map(g=>g.groupId));
+ const list=all.map(g=>{const can=manage&&g.own&&roles.includes(g.role),where=g.own?`on this ${noun}`:`via ${g.scope==='workspace'?'workspace':g.scope+' '+g.scopeName}`;
+  const members=g.members?.length?`<details class="access-group-who"><summary>${g.memberCount} member${g.memberCount===1?'':'s'}</summary><span>${esc(g.members.map(m=>m.name+(m.active?'':' (deactivated)')).join(', '))}</span></details>`:'<small>No members yet</small>';
+  return `<li class="admin-share-row"><span class="admin-avatar" aria-hidden="true">${d.ic('user',13)}</span><span class="admin-share-who"><b>${esc(g.groupName||'Deleted group')}</b><small>Group · ${esc(roleLabel(g.role))} ${esc(where)}</small>${members}</span>${can?roleSelect(g.role,`aria-label="Role for group ${esc(g.groupName)}" data-access-admin-change="group-role" data-id="${esc(g.groupId)}"`,roles):`<span class="admin-tag">${esc(roleLabel(g.role))}</span>`}${can?btn('×','group-unshare',`data-id="${esc(g.groupId)}" aria-label="Remove group ${esc(g.groupName)}" title="Remove access"`,'admin-icon-btn'):'<span class="admin-icon-btn is-placeholder"></span>'}</li>`;}).join('');
  const options=directory.list.filter(g=>!have.has(g.id));
- const add=`<div class="admin-add-row is-share"><select id="access-share-group" aria-label="Group to share with"><option value="">${directory.status==='ready'?(directory.list.length?'Add a group…':'No groups yet (Admin → Groups)'):'Loading groups…'}</option>${options.map(g=>`<option value="${esc(g.id)}">${esc(g.name)} · ${g.memberCount} member${g.memberCount===1?'':'s'}</option>`).join('')}</select>${roleSelect(roles.includes('editor')?'editor':roles[roles.length-1],'id="access-share-group-role" aria-label="Role for the group"',roles)}${btn('Share','group-share','','primary')}</div>`;
- const reqs=s.requests||[];
+ const add=manage?`<div class="admin-add-row is-share"><select id="access-share-group" aria-label="Group to share with"><option value="">${directory.status==='ready'?(directory.list.length?'Add a group…':'No groups yet (Admin → Groups)'):'Loading groups…'}</option>${options.map(g=>`<option value="${esc(g.id)}">${esc(g.name)} · ${g.memberCount} member${g.memberCount===1?'':'s'}</option>`).join('')}</select>${roleSelect(roles.includes('editor')?'editor':roles[roles.length-1],'id="access-share-group-role" aria-label="Role for the group"',roles)}${btn('Share','group-share','','primary')}</div>`:'';
+ const reqs=manage?s.requests||[]:[];
  const pending=reqs.length?`<div class="access-share-section"><h3 class="admin-h3">Waiting for approval <span>${reqs.length}</span></h3>${reqs.map(r=>`<div class="access-request-row">${avatar(r.userName)}<span><b>${esc(r.userName)}</b> asked for <b>${esc(roleLabel(r.role))}</b><small>${esc(r.userEmail)} · ${esc(new Date(r.createdAt).toLocaleString())}</small>${r.message?`<small>“${esc(r.message)}”</small>`:''}</span><span class="access-request-actions">${btn('Decline','request-decide',`data-id="${esc(r.id)}" data-decision="decline"`,'admin-small')}${btn('Approve','request-decide',`data-id="${esc(r.id)}" data-decision="approve" data-role="${esc(r.role)}"`,'admin-small primary')}</span></div>`).join('')}</div>`:'';
- return pending+`<div class="access-share-section"><h3 class="admin-h3">Groups with access <span>${shared.length}</span></h3>${list?`<ul class="admin-share-list">${list}</ul>`:'<p class="admin-muted">Not shared with any group.</p>'}${add}</div>`;
+ return pending+`<div class="access-share-section"><h3 class="admin-h3">Groups with access <span>${all.length}</span></h3>${list?`<ul class="admin-share-list">${list}</ul>`:'<p class="admin-muted">Not shared with any group.</p>'}${add}</div>`;
 }
 const shareGroup=async(groupId,role)=>{const s=d.share();await d.api('POST',`/api/shares/${s.type}/${encodeURIComponent(s.id)}`,{groupId,role});};
 
@@ -79,7 +104,7 @@ const handlers={
  'group-delete':el=>{const g=groups.list.find(x=>x.id===el.dataset.id);if(g)deleteDialog(g);},
  'matrix-retry':()=>loadMatrix(),
  'matrix-toggle':el=>{const id=el.dataset.id;if(matrix.expanded.has(id))matrix.expanded.delete(id);else matrix.expanded.add(id);d.paint();},
- 'matrix-expand-all':()=>{if(matrix.expanded.size)matrix.expanded.clear();else for(const w of matrix.data?.workspaces||[])matrix.expanded.add(w.id);d.paint();},
+ 'matrix-expand-all':()=>{if(matrix.expanded.size)matrix.expanded.clear();else for(const w of matrix.data?.workspaces||[])if(!matrix.ws||w.id===matrix.ws)matrix.expanded.add(w.id);d.paint();},
  'matrix-export':()=>{const a=document.createElement('a');a.href='/api/admin/access?format=csv';a.download='';document.body.append(a);a.click();a.remove();d.toast('Exporting everyone’s access as CSV…');},
  'group-share':async()=>{const g=document.getElementById('access-share-group')?.value,role=document.getElementById('access-share-group-role')?.value;if(!g)return d.toast('Choose a group to share with.');await shareGroup(g,role);d.toast('Shared with the group');await d.reloadShare();},
  'group-unshare':async el=>{await shareGroup(el.dataset.id,null);d.toast('Group access removed');await d.reloadShare();},
@@ -87,5 +112,5 @@ const handlers={
 };
 const run=(fn,el)=>Promise.resolve().then(()=>fn(el)).catch(e=>{d.toast(e.message);d.paintShare();});
 document.addEventListener('click',e=>{const el=e.target.closest?.('[data-access-admin]');if(!el||el.disabled)return;const fn=handlers[el.dataset.accessAdmin];if(fn){e.preventDefault();run(fn,el);}});
-document.addEventListener('change',e=>{const el=e.target.closest?.('[data-access-admin-change]');if(el?.dataset.accessAdminChange==='group-role')run(async()=>{await shareGroup(el.dataset.id,el.value);d.toast(`Group role set to ${roleLabel(el.value)}`);await d.reloadShare();},el);});
+document.addEventListener('change',e=>{const el=e.target.closest?.('[data-access-admin-change]');if(el?.dataset.accessAdminChange==='matrix-ws'){matrix.ws=el.value;d.paint();return;}if(el?.dataset.accessAdminChange==='group-role')run(async()=>{await shareGroup(el.dataset.id,el.value);d.toast(`Group role set to ${roleLabel(el.value)}`);await d.reloadShare();},el);});
 document.addEventListener('input',e=>{const el=e.target.closest?.('[data-access-admin-input]');if(el?.dataset.accessAdminInput==='matrix-q'){matrix.q=el.value;d.paint();}});

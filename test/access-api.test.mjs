@@ -100,8 +100,8 @@ test('groups, access overview, request access and hidden references are enforced
   s=await state(admin);assert.equal(s.state.inbox.find(i=>i.accessRequestId===rq).read,true,'the decider’s item is marked done');
 
   // Owners/admins of the resource decide (not system admins); a decline does not name the sheet.
-  r=await json('/api/access-requests',{cookie:eveC,body:{resourceType:'workspace',resourceId:w1,role:'commenter'}});assert.equal(r.status,200);const rq2=r.body.request.id;assert.equal(r.body.notified,1);
-  s=await state(admin);assert.deepEqual(s.state.inbox.filter(i=>i.accessRequestId===rq2).map(i=>i.to),['Dan']);
+  r=await json('/api/access-requests',{cookie:eveC,body:{resourceType:'workspace',resourceId:w1,role:'commenter'}});assert.equal(r.status,200);const rq2=r.body.request.id;assert.equal(r.body.notified,2,'ADM-08: the workspace admin and the system admin');
+  s=await state(admin);assert.deepEqual(s.state.inbox.filter(i=>i.accessRequestId===rq2).map(i=>i.to),['Dan','Ada Admin']);
   assert.deepEqual((await json('/api/access-requests',{cookie:danC})).body.requests.map(x=>x.id),[rq2]);
   r=await json('/api/access-requests/'+rq2,{cookie:danC,body:{decision:'decline'}});assert.equal(r.body.request.status,'declined');
   b=await state(eveC);const declined=b.state.inbox.find(i=>i.to==='Eve'&&/declined/.test(i.text));assert.ok(declined);assert.equal(declined.sheetId,undefined);assert.ok(!declined.text.includes('Finishes Studio'));
