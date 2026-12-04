@@ -1,0 +1,84 @@
+/* Review 4 toolbar fixes (public/toolbar.mjs). Monochrome: white, grays, charcoal. */
+
+/* TBX-03: Filter and Sort show their state. */
+.page-sheet .sheet-commandbar>button.tbx-on,.page-sheet .sheet-commandbar>button.tbx-on:hover{background:#1f1f22;color:#fff}
+.page-sheet .sheet-commandbar>button.tbx-on .icon{color:#fff}
+.tbx-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:#fff;color:#1f1f22;font-size:11px;font-weight:700;line-height:1}
+.tbx-chip{display:inline-flex;align-items:center;height:20px;margin-left:6px;padding:0 7px;border-radius:10px;background:#fff;color:#1f1f22;font-size:11px;font-weight:700;white-space:nowrap}
+.tbx-sort-arrow{display:inline-block;margin-left:5px;font-weight:700;color:#1f1f22}
+
+/* The bar above the grid: rows shown, active conditions, who sees them, Clear all; the viewer's "Ask … to edit". */
+.tbx-statusbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 16px 0;padding:7px 12px;border:1px solid #e1e1e4;border-radius:8px;background:#fafafa;font-size:13px;color:#2b2b2e;flex:none}
+.tbx-statusbar b{font-weight:700}
+.tbx-statusbar.is-ask{margin:6px 16px 0;padding:0 4px;border:0;background:transparent}
+.tbx-pill{display:inline-flex;align-items:center;gap:2px;height:26px;padding:0 2px 0 10px;border:1px solid #d6d6da;border-radius:13px;background:#fff;font-size:12px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tbx-pill-name{padding-right:10px;font-weight:700}
+.tbx-x{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:11px;background:transparent;color:#555;font-size:15px;line-height:1;cursor:pointer}
+.tbx-x:hover,.tbx-x:focus-visible{background:#ececee;color:#111}
+.tbx-note,.tbx-muted{color:#66666b;font-size:12px}
+.tbx-ask{color:#45454a;font-size:12px}
+.tbx-statusbar .tbx-clear-all{margin-left:auto;height:26px;min-height:0;padding:0 6px;border:0;background:transparent;color:#1f1f22;font-size:12px;font-weight:600;text-decoration:underline;cursor:pointer}
+
+/* TBX-05: viewers and commenters get no editing tools in the bar; Print replaces More tools. */
+.page-sheet .sheet-commandbar>button.tbx-print-btn{display:none}
+body.access-view-only .page-sheet .sheet-commandbar>button.tbx-print-btn{display:inline-flex}
+body.access-view-only .page-sheet .sheet-commandbar>button[data-action="undo"],
+body.access-view-only .page-sheet .sheet-commandbar>button[data-action="redo"],
+body.access-view-only .page-sheet .sheet-commandbar>button[data-action="format-rules"],
+body.access-view-only .page-sheet .sheet-commandbar>.command-more,
+body.access-view-only .page-sheet .sheet-commandbar>.command-format,
+body.access-view-only .page-sheet .sheet-heading [data-action="sheet-settings"]{display:none!important}
+
+/* TBX-01: the phone bar. Undo, Redo, Search, Filter and More fit in 390 px; the rest is in the More sheet. */
+.page-sheet .sheet-commandbar>button.tbx-more-btn{display:none;-webkit-tap-highlight-color:transparent}
+@media (max-width:640px){
+ .page-sheet .sheet-commandbar>button.tbx-more-btn{display:inline-flex;gap:4px}
+ .page-sheet .sheet-commandbar>button[data-action="undo"],.page-sheet .sheet-commandbar>button[data-action="redo"]{display:inline-flex!important;padding:0 7px}
+ .page-sheet .sheet-commandbar>button[data-action="sort"],.page-sheet .sheet-commandbar>button[data-action="columns-manager"],.page-sheet .sheet-commandbar>button[data-action="format-rules"],.page-sheet .sheet-commandbar>button[data-action="formula-editor"],.page-sheet .sheet-commandbar>button[data-action="row-comments"],.page-sheet .sheet-commandbar>button[data-action="sheet-summary"],.page-sheet .sheet-commandbar>button.tbx-print-btn,.page-sheet .sheet-commandbar>.command-format,.page-sheet .sheet-commandbar>.command-more,.page-sheet .sheet-commandbar .command-divider,.page-sheet .sheet-commandbar .tab-spacer{display:none!important}
+ body.access-view-only .page-sheet .sheet-commandbar>button[data-action="undo"],body.access-view-only .page-sheet .sheet-commandbar>button[data-action="redo"]{display:none!important}
+ .page-sheet .sheet-commandbar{justify-content:flex-start;overflow:visible!important}
+ .page-sheet .sheet-commandbar>button.tbx-more-btn{margin-left:auto}
+ .tbx-statusbar{margin:6px 10px 0;padding:6px 10px;font-size:12px}
+ .tbx-statusbar .tbx-note{display:none}
+}
+
+/* The phone "More" sheet: fixed to the bottom of the screen, outside the bar, so nothing clips it. */
+.tbx-sheet-backdrop{position:fixed;inset:0;z-index:200;background:rgba(20,20,22,.36);display:flex;align-items:flex-end;justify-content:center}
+.tbx-sheet{width:100%;max-width:560px;max-height:82dvh;display:flex;flex-direction:column;background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom)}
+.tbx-sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;font-size:16px}
+.tbx-sheet-head .tbx-x{width:36px;height:36px;font-size:22px;border-radius:18px}
+.tbx-sheet-body{overflow-y:auto;padding:0 8px 12px}
+.tbx-sheet-list{display:flex;flex-direction:column}
+.tbx-sheet-item,.tbx-back{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid #efeff1;border-radius:0;background:#fff;color:#1f1f22;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.tbx-sheet-item:active,.tbx-back:active{background:#f1f1f3}
+.tbx-back{justify-content:flex-start;font-weight:600;border-bottom:0}
+.tbx-sheet .command-popover{position:static!important;display:block;width:auto!important;max-width:none!important;max-height:none!important;min-width:0;margin:0;padding:8px 4px;border:0;box-shadow:none;background:#fff}
+.tbx-sheet .command-popover>button,.tbx-sheet .command-popover .sheet-menu-group button{display:flex;width:100%;min-height:44px;align-items:center;padding:0 10px;border:0;background:#fff;font:inherit;font-size:14px;text-align:left}
+.tbx-sheet .format-toolbar{display:flex;flex-wrap:wrap;gap:8px}
+.tbx-sheet .format-toolbar button{min-width:40px;height:40px;padding:4px 8px;border:1px solid #e4e4e6;border-radius:6px;background:#fafafa}
+
+/* Filter, sort, columns and summary dialogs. */
+.tbx-h3{margin:4px 0 8px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#66666b}
+.tbx-saved-list{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.tbx-saved{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #e3e3e6;border-radius:8px}
+.tbx-saved.is-active{border-color:#1f1f22}
+.tbx-saved>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.tbx-saved small{color:#66666b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbx-cond{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) minmax(140px,1.4fr) 28px;gap:6px;align-items:start;margin-bottom:8px}
+.tbx-cond select,.tbx-cond input.tbx-val{width:100%;min-width:0;height:34px}
+.tbx-choices{display:flex;flex-direction:column;gap:2px;max-height:180px;overflow-y:auto;padding:6px 8px;border:1px solid #d6d6da;border-radius:6px;background:#fff}
+.tbx-choices label{display:flex;align-items:center;gap:8px;min-height:28px;font-size:13px;cursor:pointer}
+.tbx-filter-opts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0}
+.tbx-filter-opts label{display:inline-flex;align-items:center;gap:6px}
+.tbx-save{margin:8px 0;border-top:1px solid #ececee;padding-top:8px}
+.tbx-save summary{cursor:pointer;font-weight:600}
+.tbx-save-body{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px}
+.tbx-save-body .field{flex:1;min-width:180px}
+.tbx-dup{flex-basis:100%;margin:2px 0 0;color:#1f1f22;font-size:13px}
+.tbx-save-sort{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #ececee}
+.tbx-col-list{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow-y:auto}
+.tbx-summary{display:flex;flex-direction:column;gap:8px;margin:0}
+.tbx-summary>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid #efeff1}
+.tbx-summary dt{color:#55555a}.tbx-summary dd{margin:0;font-weight:700}
+.tbx-readonly-dialog .modal-foot>button[data-action="close"]{display:none}
+@media (max-width:640px){.tbx-cond{grid-template-columns:1fr 1fr 28px}.tbx-cond .tbx-val-wrap{grid-column:1 / 3;grid-row:2}}
