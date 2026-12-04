@@ -45,7 +45,7 @@ test('everyone’s access: workspace columns expand into their sheets; people fi
 test('Admin has a Groups tab with its own URL; the app wires the access hooks',async()=>{
  assert.deepEqual(ADMIN_TABS,['users','groups','permissions','audit','requests']);assert.equal(normalizeTab('groups'),'groups');
  assert.equal(buildPath({page:'admin',adminTab:'groups'}),'/admin/groups');assert.equal(parsePath('/admin/groups',{}).adminTab,'groups');
- const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+ const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8')+await readFile(new URL('../public/inbox.mjs',import.meta.url),'utf8');// review 4: the Inbox moved to inbox.mjs
  for(const hook of ['applyAccessUI(','accessReadOnly(s)','checkNoAccessRoute(','accessInboxButton(x)','initAccessUI(','noAccessTitle(v)'])assert.ok(app.includes(hook),hook);
  const admin=await readFile(new URL('../public/admin.mjs',import.meta.url),'utf8');
  for(const hook of ['groupsTab()','matrixView()','shareGroupsSection()','initAdminAccess('])assert.ok(admin.includes(hook),hook);
