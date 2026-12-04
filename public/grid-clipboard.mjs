@@ -1,4 +1,4 @@
-import {parseCell,validateCell,isReadOnly} from '../lib/columns.mjs';
+import {parseCell,validateCell,isReadOnly,optionValue} from '../lib/columns.mjs';
 export function parseTSV(text){
  const rows=[],row=[];let value='',quoted=false,closed=false;
  for(let i=0;i<text.length;i++){const ch=text[i];
@@ -17,7 +17,7 @@ export function pastePlan({matrix,rows,columns,rowIndex,columnIndex}){
  if(rowIndex<0||columnIndex<0)throw Error('Select a destination cell.');
  if(matrix.length>10000||matrix.reduce((n,r)=>n+r.length,0)>100000)throw Error('Paste at most 100,000 cells at once.');
  if(matrix.some(r=>columnIndex+r.length>columns.length))throw Error('Paste extends past the last visible column. Add columns first.');
- return matrix.map((values,i)=>{const row=rows[rowIndex+i];if(row?.locked)throw Error('Paste includes a locked row. Unlock it first.');const cells={};values.forEach((v,j)=>{const c=columns[columnIndex+j];if(isReadOnly(c))throw Error('Paste includes the read-only column '+c.name+'. Choose editable columns.');const parsed=parseCell(c,clipboardValue(c,v));validateCell(c,parsed);cells[c.id]=parsed;});return {id:row?.id,cells};});
+ return matrix.map((values,i)=>{const row=rows[rowIndex+i];if(row?.locked)throw Error('Paste includes a locked row. Unlock it first.');const cells={};values.forEach((v,j)=>{const c=columns[columnIndex+j];if(isReadOnly(c))throw Error('Paste includes the read-only column '+c.name+'. Choose editable columns.');const parsed=parseCell(c,optionValue(c,clipboardValue(c,v)));/* CEL-03: only a dropdown's own choices */validateCell(c,parsed);cells[c.id]=parsed;});return {id:row?.id,cells};});
 }
 
 function clipboardValue(c,value){
