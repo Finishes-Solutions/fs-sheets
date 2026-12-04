@@ -2,6 +2,7 @@
 // column settings, grid cells, row-detail fields, selection totals and CSV text. app.js calls these
 // through one-line hooks; shared rules live in lib/columns-data.mjs.
 import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
+import {shortName} from './cells-format.mjs';// review 4 cells: short approver name in the grid
 import {DATA_TYPES,ROLLUP_AGGREGATES,STANDARD_UNITS,APPROVAL_STATUSES,unitsFor,quantityText,unitTotalsText,lookupOptions,lookupOptionValue,lookupStatus,lookupValue,approvalStatus,approversOf,canApprove,csvValue,ASK_FROM} from '../lib/columns-data.mjs';
 export {csvValue};
 
@@ -46,10 +47,10 @@ export function dataEditor(s,r,c,attrs){
   if(locked)return `<span class="formula-value">${esc(st.value)||'—'}</span>${warn}`;
   const options=optionsFor(c),current=lookupValue(raw);
   return `<select class="cell-input${st.missing?' lookup-missing':''}" ${attrs} ${st.missing?`title="${esc(st.message)}"`:''}>${opt('','—',!current)}${st.missing?opt(JSON.stringify(typeof raw==='object'?raw:{value:current,rowId:''}),current+' (not in source)',true):''}${options.map(o=>opt(lookupOptionValue(o),o.value,o.value===current)).join('')}</select>${warn}`;}
- if(c.type==='approval'){const status=approvalStatus(raw),meta=approvalMeta(raw),chip=`<span class="approval-chip" data-status="${esc(status)}">${esc(status)||'—'}</span>${meta?`<small class="approval-meta" title="${esc(status+' by '+meta+(raw.note?' · '+raw.note:''))}">${esc(meta)}</small>`:''}`;
+ if(c.type==='approval'){const status=approvalStatus(raw),meta=approvalMeta(raw),chip=`<span class="approval-chip" data-status="${esc(status)}">${esc(status)||'—'}</span>${meta?`<small class="approval-meta" title="${esc(status+' by '+meta+(raw.note?' · '+raw.note:''))}">${esc(shortName(raw.by))}</small>`:''}`;
   if(locked)return chip;const decide=mayDecide(s,c);if(!decide&&status&&!ASK_FROM.includes(status))return `<span title="Only ${esc(approversOf(c).join(', ')||'sheet owners')} can change this">${chip}</span>`;
   const choices=decide?APPROVAL_STATUSES:status?[status,'Pending']:['Pending'];
-  return `<select class="cell-input approval-select" ${attrs} data-status="${esc(status)}">${opt('','—',!status)}${choices.map(x=>opt(x,x,x===status)).join('')}</select>${meta?`<small class="approval-meta" title="${esc(status+' by '+meta+(raw.note?' · '+raw.note:''))}">${esc(meta)}</small>`:''}`;}
+  return `<select class="cell-input approval-select" ${attrs} data-status="${esc(status)}">${opt('','—',!status)}${choices.map(x=>opt(x,x,x===status)).join('')}</select>${meta?`<small class="approval-meta" title="${esc(status+' by '+meta+(raw.note?' · '+raw.note:''))}">${esc(shortName(raw.by))}</small>`:''}`;}
  return null;
 }
 
