@@ -204,3 +204,7 @@ dialog.form-builder-dialog{max-height:calc(100vh - 32px);overflow:hidden}
  .fb-qr{grid-template-columns:1fr}
  .fb-tabs button{padding:12px 8px 10px}
 }
+/* UI/UX review 4: "Fill in here" shows the form page in a dialog (FRM-07); viewers' cards (FRM-08) */
+.fb-fill-dialog .modal-body{padding:0}
+.fb-fill-frame{display:block;width:100%;height:min(76vh,900px);border:0;background:#f6f6f4}
+.fb-card-note{margin:8px 0 0;font-size:12px;color:#777}
