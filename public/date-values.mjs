@@ -1,5 +1,5 @@
 export function normalizeDate(value,withTime=false){
- const text=expandDateShortcut(String(value??'').trim());if(!text)return '';
+ const text=monthNameDate(expandDateShortcut(String(value??'').trim()));if(!text)return '';
  const m=text.match(/^(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})\/(\d{1,2})\/(\d{4}))(?:[T ](\d{1,2}):(\d{2}))?$/);
  if(!m)throw Error('Enter a date as MM/DD/YYYY or YYYY-MM-DD.');
  const y=Number(m[1]||m[6]),mo=Number(m[2]||m[4]),d=Number(m[3]||m[5]),h=Number(m[7]||0),min=Number(m[8]||0);
@@ -18,4 +18,13 @@ export function expandDateShortcut(text,now=new Date()){
  if(offset!==null){if(Math.abs(offset)>365000)return text;d.setDate(d.getDate()+offset);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
  const m=key.match(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s+(\d{1,2})$/);if(m)return `${d.getFullYear()}-${String(['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1])+1).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
  return text;
+}
+
+// TBX-08: dates shown as "Mar 4, 2026" or "4 Mar 2026" (a column's date format) are read back as YYYY-MM-DD.
+const MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function monthNameDate(text){
+ const m=text.match(/^([a-z]{3,9})\.? (\d{1,2}),? (\d{4})$/i)||null,n=m?null:text.match(/^(\d{1,2}) ([a-z]{3,9})\.?,? (\d{4})$/i);
+ const [mon,day,year]=m?[m[1],m[2],m[3]]:n?[n[2],n[1],n[3]]:[];if(!mon)return text;
+ const i=MONTHS.indexOf(mon.slice(0,3).toLowerCase());if(i<0)return text;
+ return `${year}-${String(i+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
 }

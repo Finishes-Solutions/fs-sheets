@@ -45,7 +45,7 @@ export function initNav(c){
  guard('new-from-template',()=>navCanCreateWorkspace(who()),()=>'Only admins and staff who edit a workspace can start a project. Ask an admin.');
  for(const name of ['new-folder','new-sheet','import','smartsheet-import'])guard(name,()=>navCanEditWorkspace(ctx.loc().workspaceId,who()),()=>`You need editor access to “${wsName(ctx.loc().workspaceId)}” to add to it.${managersLine(ctx.loc().workspaceId,' ')}`);
  // Folder settings and Sheet settings get "Move to another workspace…".
- const addMove=(name,make)=>{const base=ctx.actions[name];if(!base)return;ctx.actions[name]=el=>{const out=base(el);const d=ctx.dialog;const extra=make(el);if(extra&&d?.open){const body=d.querySelector('.modal-body');body?.querySelector('[data-action="delete-folder"],[data-action="delete-sheet"]')?.insertAdjacentHTML('beforebegin',extra);}return out;};};
+ const addMove=(name,make)=>{const base=ctx.actions[name];if(!base)return;ctx.actions[name]=el=>{const out=base(el);const d=ctx.dialog;const extra=make(el);if(extra&&d?.open){const body=d.querySelector('.modal-body');body?.querySelector('[data-action="delete-folder"],[data-action="delete-sheet"],[data-nav-move-anchor]')?.insertAdjacentHTML('beforebegin',extra);/* sheetmenu: Sheet properties has no Delete button */}return out;};};
  addMove('folder-settings',el=>{const f=st().folders.find(x=>x.id===el?.dataset?.id);return f&&canMoveFolder(f)?`<div class="action-row nav-move-row">${btn(ic('folder',15)+' Move to another workspace…','nav-move-folder',`data-id="${esc(f.id)}"`)}</div>`:'';});
  addMove('sheet-settings',()=>{const s=st().sheets.find(x=>x.id===ctx.loc().sheetId);return s&&canMoveSheet(s)?`<div class="action-row nav-move-row">${btn(ic('folder',15)+' Move to another workspace…','nav-move-sheet',`data-id="${esc(s.id)}"`)}</div>`:'';});
  // The filter repaints only the tree, so typing never re-renders the page.
@@ -233,7 +233,8 @@ function moveSheetDialog(id){
   if(!f.workspace)throw Error('Choose a workspace.');
   if(f.workspace===s.workspaceId&&(f.folder||null)===(s.folderId||null))return true;
   const to=wsName(f.workspace),folder=f.folder?st().folders.find(x=>x.id===f.folder)?.name:'';
-  return ctx.mutate(`Moved ${s.name} to ${to}`,n=>{navMoveSheet(n,id,f.workspace,f.folder||null);}).then(ok=>{if(ok){ctx.toast(`Moved ${s.name} to ${to}${folder?' › '+folder:''}`);if(ctx.loc().sheetId===id)ctx.setWorkspace(f.workspace);}return ok;});
+  const wasOpen=ctx.loc().page==='sheet'&&ctx.loc().sheetId===id;/* sheetmenu: the save redraws first, so remember whether the moved sheet was open */
+  return ctx.mutate(`Moved ${s.name} to ${to}`,n=>{navMoveSheet(n,id,f.workspace,f.folder||null);}).then(ok=>{if(ok){if(wasOpen)ctx.go({page:'sheet',sheetId:id,workspaceId:f.workspace});else if(ctx.loc().sheetId===id)ctx.setWorkspace(f.workspace);ctx.toast(`Moved ${s.name} to ${to}${folder?' › '+folder:''}`);}return ok;});
  },'Move');
  wireWorkspaceSelect();
 }
