@@ -2,7 +2,7 @@
 // column settings, grid cells, row-detail fields, selection totals and CSV text. app.js calls these
 // through one-line hooks; shared rules live in lib/columns-data.mjs.
 import {accessRole} from './access-ui.mjs';// v0.14: the signed-in person's role on a sheet
-import {DATA_TYPES,ROLLUP_AGGREGATES,STANDARD_UNITS,APPROVAL_STATUSES,unitsFor,quantityText,unitTotalsText,lookupOptions,lookupOptionValue,lookupStatus,lookupValue,approvalStatus,approversOf,canApprove,csvValue} from '../lib/columns-data.mjs';
+import {DATA_TYPES,ROLLUP_AGGREGATES,STANDARD_UNITS,APPROVAL_STATUSES,unitsFor,quantityText,unitTotalsText,lookupOptions,lookupOptionValue,lookupStatus,lookupValue,approvalStatus,approversOf,canApprove,csvValue,ASK_FROM} from '../lib/columns-data.mjs';
 export {csvValue};
 
 let h={state:()=>null,calc:()=>null,val:()=>'',user:()=>null,esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
@@ -23,7 +23,7 @@ function optionsFor(c){const calc=h.calc(),state=h.state();if(!calc)return looku
 const shortDate=at=>{const d=new Date(at);return Number.isNaN(+d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
 export const approvalMeta=raw=>raw&&typeof raw==='object'&&raw.by?`${raw.by}${raw.at?' · '+shortDate(raw.at):''}`:'';
 // Client-side guess used only to simplify the UI; the server decides (lib/columns-data.mjs enforceApprovals).
-function mayDecide(s,c){const user=h.user(),role=s.myRole||accessRole(s);/* v0.14: role from Part E */if(!user||user.isAdmin)return true;if(!role)return true;return canApprove(c,{user,role});}
+function mayDecide(s,c){const user=h.user(),role=s.myRole||accessRole(s);/* v0.14: role from Part E */if(!user)return true;if(!role&&!approversOf(c).length)return true;return canApprove(c,{user,role});}// review 4 CEL-05: named approvers only, admins included
 
 // ---- Column editor sections ----
 export function dataColumnSettings(s,existing,section){
@@ -34,7 +34,7 @@ export function dataColumnSettings(s,existing,section){
  return section('rollup',`${select('Connected column','rollupConnectionId',opt('','Choose a connected column')+s.columns.filter(c=>c.type==='connected').map(c=>opt(c.id,c.name,c.id===ex.connectionColumnId)).join(''))}${select('Field to roll up (from the linked rows)','rollupColumn',opt('','Choose a field')+(ex.rollupColumn&&!rollupNames.includes(ex.rollupColumn)?opt(ex.rollupColumn,ex.rollupColumn,true):'')+others.map(sh=>`<optgroup label="${esc(sh.name)}">${sh.columns.map(col=>opt(col.name,col.name,col.name===ex.rollupColumn)).join('')}</optgroup>`).join(''))}${select('Calculation','rollupAggregate',ROLLUP_AGGREGATES.map(([v,l])=>opt(v,l,v===(ex.rollupAggregate||'sum'))).join(''))}<p class="hint">Recalculates whenever the linked rows change. Deleted rows are skipped.</p>`)
  +section('quantity',`<div class="form-two">${select('Default unit','defaultUnit',opt('','No default unit',!ex.defaultUnit)+unitsFor(ex).map(u=>opt(u,u,u===ex.defaultUnit)).join(''))}<label class="field">Custom units (comma separated)<input name="customUnits" value="${esc((ex.units||[]).join(', '))}" placeholder="TON, GAL, LS"></label></div><p class="hint">Standard units: ${STANDARD_UNITS.join(', ')}. Type values such as 120 SF; a number alone uses the default unit. Selecting cells shows totals per unit.</p>`)
  +section('lookupSelect',`${select('Options come from','lookupSource',opt('','Choose a sheet column')+grouped('',(sh,col)=>sh.id+'|'+col.id,ex.sourceSheetId?ex.sourceSheetId+'|'+ex.sourceColumnId:''))}<p class="hint">The dropdown lists the current values of that column. A cell whose value disappears from the source shows a warning.</p>`)
- +section('approval',`<label class="field">Approvers (names or emails, comma separated)<input name="approvers" value="${esc(approversOf(ex).join(', '))}" placeholder="${esc((state.people||[]).slice(0,2).map(p=>p.name).join(', ')||'Ada Lovelace, bob@example.com')}"></label><p class="hint">Only approvers and sheet owners can set Approved, Rejected or Changes requested; anyone who can edit may set Pending to ask for approval (approvers are notified). Only sheet owners can change this list.</p>`);
+ +section('approval',`<label class="field">Approvers (names or emails, comma separated)<input name="approvers" data-people-picker="multi" data-sheet="${esc(s.id)}" value="${esc(approversOf(ex).join(', '))}" placeholder="${esc((state.people||[]).slice(0,2).map(p=>p.name).join(', ')||'Ada Lovelace, bob@example.com')}"></label><p class="hint">Only the people named here can approve or request changes, whatever their access to the sheet (commenters included). Anyone who can edit can ask for approval, and the approvers are notified. With no one named, sheet owners decide. Only sheet owners can change this list.</p>`);
 }
 
 // ---- Grid cells ----
@@ -47,8 +47,8 @@ export function dataEditor(s,r,c,attrs){
   const options=optionsFor(c),current=lookupValue(raw);
   return `<select class="cell-input${st.missing?' lookup-missing':''}" ${attrs} ${st.missing?`title="${esc(st.message)}"`:''}>${opt('','—',!current)}${st.missing?opt(JSON.stringify(typeof raw==='object'?raw:{value:current,rowId:''}),current+' (not in source)',true):''}${options.map(o=>opt(lookupOptionValue(o),o.value,o.value===current)).join('')}</select>${warn}`;}
  if(c.type==='approval'){const status=approvalStatus(raw),meta=approvalMeta(raw),chip=`<span class="approval-chip" data-status="${esc(status)}">${esc(status)||'—'}</span>${meta?`<small class="approval-meta" title="${esc(status+' by '+meta+(raw.note?' · '+raw.note:''))}">${esc(meta)}</small>`:''}`;
-  if(locked)return chip;const decide=mayDecide(s,c);if(!decide&&status)return `<span title="Only ${esc(approversOf(c).join(', ')||'sheet owners')} can change this">${chip}</span>`;
-  const choices=decide?APPROVAL_STATUSES:['Pending'];
+  if(locked)return chip;const decide=mayDecide(s,c);if(!decide&&status&&!ASK_FROM.includes(status))return `<span title="Only ${esc(approversOf(c).join(', ')||'sheet owners')} can change this">${chip}</span>`;
+  const choices=decide?APPROVAL_STATUSES:status?[status,'Pending']:['Pending'];
   return `<select class="cell-input approval-select" ${attrs} data-status="${esc(status)}">${opt('','—',!status)}${choices.map(x=>opt(x,x,x===status)).join('')}</select>${meta?`<small class="approval-meta" title="${esc(status+' by '+meta+(raw.note?' · '+raw.note:''))}">${esc(meta)}</small>`:''}`;}
  return null;
 }
@@ -59,7 +59,7 @@ export function dataCellField(s,r,c,name){
  const raw=r.cells[c.id]??'',label=t=>`<label class="field">${esc(t)}`;
  if(c.type==='quantity')return `${label(c.name)}<input name="${esc(name)}" value="${esc(quantityText(c,raw))}" inputmode="decimal" list="${esc(name)}-units" placeholder="120 ${esc(c.defaultUnit||'SF')}"></label><datalist id="${esc(name)}-units">${unitsFor(c).map(u=>opt('1 '+u)).join('')}</datalist>`;
  if(c.type==='lookupSelect'){const st=lookupStatus(h.state(),c,raw,h.val),current=lookupValue(raw);return `${label(c.name)}<select name="${esc(name)}">${opt('','—',!current)}${st.missing?opt(JSON.stringify(typeof raw==='object'?raw:{value:current,rowId:''}),current+' (not in source)',true):''}${optionsFor(c).map(o=>opt(lookupOptionValue(o),o.value,o.value===current)).join('')}</select>${st.missing?`<small class="lookup-warning">⚠ ${esc(st.message)}</small>`:''}</label>`;}
- if(c.type==='approval'){const status=approvalStatus(raw),meta=approvalMeta(raw),choices=mayDecide(s,c)?APPROVAL_STATUSES:status?[status]:['Pending'];return `<fieldset class="rich-field"><legend>${esc(c.name)}</legend>${label('Status')}<select name="${esc(name)}">${opt('','—',!status)}${choices.map(x=>opt(x,x,x===status)).join('')}</select></label>${label('Note (optional)')}<input name="${esc(name)}-note" maxlength="500" value="${esc(typeof raw==='object'?raw.note||'':'')}"></label>${meta?`<small class="hint">${esc(status)} by ${esc(meta)}</small>`:''}<small class="hint">Approvers: ${esc(approversOf(c).join(', ')||'sheet owners')}</small></fieldset>`;}
+ if(c.type==='approval'){const status=approvalStatus(raw),meta=approvalMeta(raw),choices=mayDecide(s,c)?APPROVAL_STATUSES:status&&!ASK_FROM.includes(status)?[status]:status?[status,'Pending']:['Pending'];return `<fieldset class="rich-field"><legend>${esc(c.name)}</legend>${label('Status')}<select name="${esc(name)}">${opt('','—',!status)}${choices.map(x=>opt(x,x,x===status)).join('')}</select></label>${label('Note (optional)')}<input name="${esc(name)}-note" maxlength="500" value="${esc(typeof raw==='object'?raw.note||'':'')}"></label>${meta?`<small class="hint">${esc(status)} by ${esc(meta)}</small>`:''}<small class="hint">Approvers: ${esc(approversOf(c).join(', ')||'sheet owners')}${mayDecide(s,c)?'':' · you can ask them for approval'}</small></fieldset>`;}
  return null;
 }
 // Returns undefined when the column is not a data type (app.js then reads the field itself).

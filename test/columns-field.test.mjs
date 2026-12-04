@@ -88,7 +88,7 @@ test('Excel export: time as a time value, hours as numbers, signature as text',(
  const spec=buildWorkbookSpec({sheets:[sheet]},['sh']),[row]=spec.sheets[0].rows,cols=spec.sheets[0].columns;
  assert.deepEqual(row.cells[1],{v:0.75,t:'n'});assert.equal(cols[1].numFmt,'h:mm AM/PM');
  assert.deepEqual(row.cells[2],{v:1.5,t:'n'});assert.equal(cols[2].numFmt,'0.00');
- assert.equal(row.cells[3].t,'s');assert.match(row.cells[3].v,/^Ana Diaz · signed 2026-12-02 15:04 by Ana$/);
+ assert.equal(row.cells[3].t,'s');assert.match(row.cells[3].v,/^Ana Diaz, entered by Ana · signed 2026-12-02 15:04$/);
  assert.deepEqual(row.cells[4],{v:'P-1',t:'s'});assert.deepEqual(row.cells[5],{v:'p.jpg',t:'s'});
 });
 

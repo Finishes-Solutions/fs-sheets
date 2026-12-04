@@ -85,7 +85,8 @@ test('approval parses statuses and only approvers or sheet owners may decide',()
  const c={name:'Approval',type:'approval',approvers:['Ada','bob@example.com']};
  assert.deepEqual(parseCell(c,'approved'),{status:'Approved'});assert.deepEqual(parseCell(c,'Changes requested'),{status:'Changes requested'});assert.throws(()=>parseCell(c,'Maybe'));
  validateCell(c,{status:'Rejected',by:'Ada',at:'2026-01-01T00:00:00Z',note:'no'});assert.throws(()=>validateCell(c,{status:'Done'}));assert.throws(()=>validateCell(c,'Approved'));
- assert.ok(canApprove(c,{user:null}));assert.ok(canApprove(c,{user:{name:'Zed',isAdmin:true}}));assert.ok(canApprove(c,{user:{name:'Zed'},role:'owner'}));
+ assert.ok(canApprove(c,{user:null}));// review 4 CEL-05: named approvers only, so admins and owners who aren't named can't decide
+ assert.ok(!canApprove(c,{user:{name:'Zed',isAdmin:true}}));assert.ok(!canApprove(c,{user:{name:'Zed'},role:'owner'}));assert.ok(canApprove({...c,approvers:[]},{user:{name:'Zed'},role:'owner'}));assert.ok(canApprove({...c,approvers:[]},{user:{name:'Zed',isAdmin:true}}));
  assert.ok(canApprove(c,{user:{name:'ADA'},role:'editor'}));assert.ok(canApprove(c,{user:{name:'Robert',email:'Bob@Example.com'},role:'viewer'}));
  assert.ok(!canApprove(c,{user:{name:'Cy',email:'cy@example.com'},role:'editor'}));
  assert.ok(canManageApprovers({user:{name:'Zed'},role:'admin'}));assert.ok(!canManageApprovers({user:{name:'Ada'},role:'editor'}));

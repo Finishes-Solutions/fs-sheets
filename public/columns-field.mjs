@@ -50,7 +50,7 @@ export function fieldCell(s,r,c,v,attrs,locked){
  const ids=`data-row="${r.id}" data-col="${c.id}"`;
  if(c.type==='image'){const imgs=imageAttachments(r,value),shown=imgs.slice(0,3);
   return btn(shown.map(a=>thumb(a,'field-thumb')).join('')+(imgs.length>3?`<span class="field-more">+${imgs.length-3}</span>`:'')+(imgs.length?'':`<span class="muted">${locked?'—':'＋ Files'}</span>`),'field-image',`${attrs} ${attrs.includes('data-row=')?'':ids} title="${imgs.length} file${imgs.length===1?'':'s'}${locked?'':' · drop files here'}"`,'field-thumbs');}
- if(c.type==='signature'){if(value&&typeof value==='object'&&value.image)return btn(`<img class="field-sig-img" src="${esc(value.image)}" alt="Signature of ${esc(value.name)}"><span class="field-sig-name">${esc(value.name)}</span>`,'field-sign',`${attrs} title="${esc(signatureText(value))}"`,'field-sig');
+ if(c.type==='signature'){if(value&&typeof value==='object'&&value.image)return btn(`<img class="field-sig-img" src="${esc(value.image)}" alt="Signature of ${esc(value.name)}"><span class="field-sig-name">${esc(value.name)}${value.by&&value.by!==value.name?`<small class="field-sig-by">entered by ${esc(value.by)}</small>`:''}<small class="field-sig-at">${esc(sigWhen(value.at))}</small></span>`/* review 4 CEL-06: the real signer and the time */,'field-sign',`${attrs} title="${esc(signatureText(value))}"`,'field-sig');
   return locked?'<span class="formula-value">—</span>':btn('<span class="muted">＋ Sign</span>','field-sign',attrs,'rich-cell field-sign-btn');}
  if(c.type==='barcode'){const code=typeof value==='string'?value:'';const qr=code&&c.barcodeDisplay!=='text'?qrMarkup(code,20):'';
   const scan=btn(qr||'<span class="field-qr-empty" aria-hidden="true">▦</span>','field-barcode',`${ids} aria-label="${code?'QR code for '+esc(code):'Scan or enter a code'}" title="${code?'Show QR code':'Scan a code'}"`,'field-qr-btn');
@@ -147,17 +147,18 @@ export async function downscaleImage(file,{max=2000,limit=2*1024*1024}={}){
 }
 
 // ---- signatures ----
+const sigWhen=at=>{const d=new Date(at);return Number.isNaN(+d)?'':d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});};
 function signatureDialog(rowId,colId){
  const {s,r,c}=find(rowId,colId);if(!r||!c)return;const v=raw(r,c),ids=`data-row="${r.id}" data-col="${c.id}"`;
  if(v&&typeof v==='object'&&v.image){
   const may=!r.locked&&canEdit(s);
-  openDialog(`${c.name} · ${o.title(s,r)}`,`<figure class="field-sig-view"><img src="${esc(v.image)}" alt="Signature of ${esc(v.name)}"><figcaption><b>${esc(v.name)}</b><span>Signed ${esc(new Date(v.at).toLocaleString())}${v.by&&v.by!==v.name?' · entered by '+esc(v.by):''} · ${v.method==='type'?'typed':'drawn'}</span></figcaption></figure><p class="hint">This signature is locked.${may?' Clearing it is recorded in the sheet History.':r.locked?' Unlock the row to change it.':' Only editors can clear it.'}</p>`+foot(`${may?btn('Clear signature…','field-sign-clear',ids,'danger'):''}<span class="tab-spacer"></span>${btn('Close','field-dialog-close','','primary')}`),'field-sig-dialog');
+  openDialog(`${c.name} · ${o.title(s,r)}`,`<figure class="field-sig-view"><img src="${esc(v.image)}" alt="Signature of ${esc(v.name)}"><figcaption><b>${esc(v.name)}${v.by&&v.by!==v.name?', entered by '+esc(v.by):''}</b><span>Signed ${esc(new Date(v.at).toLocaleString())} · ${v.method==='type'?'typed':'drawn'}${v.by?' · signed in as '+esc(v.by):''}</span></figcaption></figure><p class="hint">This signature is locked.${may?' Clearing it is recorded in the sheet History.':r.locked?' Unlock the row to change it.':' Only editors can clear it.'}</p>`+foot(`${may?btn('Clear signature…','field-sign-clear',ids,'danger'):''}<span class="tab-spacer"></span>${btn('Close','field-dialog-close','','primary')}`),'field-sig-dialog');
   return;}
  if(r.locked)return o.toast('Unlock this row first.');
  if(!canEdit(s))return o.toast('You need edit access to sign.');
  const mode=c.signatureMode||'both',who=o.user()||'';
  const tabs=mode==='both'?`<div class="field-sig-tabs" role="tablist">${btn('Draw','',`data-mode="draw" role="tab" aria-selected="true"`)}${btn('Type','',`data-mode="type" role="tab" aria-selected="false"`)}</div>`:'';
- const d=openDialog(`Sign · ${c.name}`,`<p class="hint">${esc(o.title(s,r))}</p>${tabs}<label class="field">Signer name<input data-sig-name type="text" maxlength="120" value="${esc(who)}" required autocomplete="name"></label><div class="field-sig-pad" data-pane="draw" ${mode==='type'?'hidden':''}><canvas width="600" height="200" aria-label="Signature pad: draw with a mouse, pen or finger"></canvas><div class="field-sig-line">Sign above</div>${btn('Clear pad','',`data-clear-pad`,'text-button')}</div><div class="field-sig-typed" data-pane="type" ${mode==='type'?'':'hidden'}><div class="field-sig-typed-preview" aria-hidden="true"></div><p class="hint">Your typed name is used as the signature.</p></div><p class="hint">By signing you confirm this entry. A signed cell is locked.</p>`+foot(`${btn('Cancel','field-dialog-close')}<span class="tab-spacer"></span>${btn('Sign','',`data-sign`,'primary')}`),'field-sig-dialog');
+ const d=openDialog(`Sign · ${c.name}`,`<p class="hint">${esc(o.title(s,r))}</p>${tabs}<div class="field field-sig-signer"><span>Signer</span><b data-sig-signer>${esc(who)}</b><small>Signed in · recorded with the time</small></div><details class="field-sig-for"><summary>Signing for someone without an account?</summary><label class="field">Signed for<input data-sig-name type="text" maxlength="120" value="" placeholder="Their full name" autocomplete="off"></label><p class="hint">Their name is shown as “Name, entered by ${esc(who)}”. People with an account sign after signing in, here or from their Inbox.</p></details><div class="field-sig-pad" data-pane="draw" ${mode==='type'?'hidden':''}><canvas width="600" height="200" aria-label="Signature pad: draw with a mouse, pen or finger"></canvas><div class="field-sig-line">Sign above</div>${btn('Clear pad','',`data-clear-pad`,'text-button')}</div><div class="field-sig-typed" data-pane="type" ${mode==='type'?'':'hidden'}><div class="field-sig-typed-preview" aria-hidden="true"></div><p class="hint">Your typed name is used as the signature.</p></div><p class="hint">By signing you confirm this entry. A signed cell is locked.</p>`+foot(`${btn('Cancel','field-dialog-close')}<span class="tab-spacer"></span>${btn('Sign','',`data-sign`,'primary')}`),'field-sig-dialog');
  const cv=d.querySelector('canvas'),g=cv.getContext('2d'),name=d.querySelector('[data-sig-name]'),preview=d.querySelector('.field-sig-typed-preview');let current=mode==='type'?'type':'draw',drawn=false,last=null;
  g.lineWidth=3;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#111';
  const pt=e=>{const b=cv.getBoundingClientRect();return [(e.clientX-b.left)*cv.width/b.width,(e.clientY-b.top)*cv.height/b.height];};
@@ -165,10 +166,10 @@ function signatureDialog(rowId,colId){
  cv.addEventListener('pointermove',e=>{if(!last)return;const p=pt(e);g.beginPath();g.moveTo(...last);g.lineTo(...p);g.stroke();last=p;});
  for(const ev of ['pointerup','pointercancel','pointerleave'])cv.addEventListener(ev,()=>{last=null;});
  d.querySelector('[data-clear-pad]').addEventListener('click',()=>{g.clearRect(0,0,cv.width,cv.height);drawn=false;});
- const syncPreview=()=>{preview.textContent=name.value.trim()||'Your name';};name.addEventListener('input',syncPreview);syncPreview();
+ const syncPreview=()=>{preview.textContent=name.value.trim()||who||'Your name';};name.addEventListener('input',syncPreview);syncPreview();
  for(const t of d.querySelectorAll('[data-mode]'))t.addEventListener('click',()=>{current=t.dataset.mode;for(const x of d.querySelectorAll('[data-mode]'))x.setAttribute('aria-selected',String(x===t));for(const p of d.querySelectorAll('[data-pane]'))p.hidden=p.dataset.pane!==current;});
  d.querySelector('[data-sign]').addEventListener('click',async()=>{
-  const signer=name.value.trim();if(!signer){o.toast('Enter the signer name.');name.focus();return;}
+  const signer=name.value.trim()||who;if(!signer){o.toast('Sign in to sign.');return;}// review 4 CEL-06: signed-in signer; optional "signed for" name
   if(current==='draw'&&!drawn){o.toast('Draw a signature first, or choose Type.');return;}
   const image=current==='draw'?trimCanvas(cv):typedSignature(signer);
   const value={image,name:signer.slice(0,120),by:o.user()||'',at:new Date().toISOString(),method:current};
