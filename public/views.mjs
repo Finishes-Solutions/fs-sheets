@@ -3,7 +3,7 @@
 // DataTable cells, project from template ("Create in") and "Add this sheet to a dashboard…".
 // app.js calls viewsInit(ctx) once; ctx gives the app's state and helpers (see app.js "views ctx").
 import {currentUser} from './auth.mjs';
-import {accessInfo,roleOnSheet} from './access-ui.mjs';
+import {accessInfo,accessItemRole,accessHiddenSources,roleOnSheet} from './access-ui.mjs';
 import {resolveSheetIds,withSources,listItems,homeName,sourceSummary,canEditItem,canCreateItems,pickHome,totalsColumns,dashboardLayout,moveBlock,applyLayout,rowPath} from '/lib/views-scope.mjs';
 import {reportColumnLabel,reportDisplay,valueOf} from '/lib/reporting.mjs';
 import {lookupValue,approvalStatus,quantityText} from '/lib/columns-data.mjs';
@@ -29,13 +29,16 @@ export function viewsInit(c){
 function who(){const user=currentUser(),info=accessInfo();return {user,info,isAdmin:!user||!!user.isAdmin,known:!user||!!info?.loaded||!!user.isAdmin};}
 const wsRole=id=>{const {info,isAdmin}=who();return isAdmin?'owner':info?.workspaces?.[id]||null;};
 const sheetRole=id=>{const {user,info}=who();const s=S().sheets.find(x=>x.id===id);return s?roleOnSheet(s,{user,info}):null;};
-export function viewsCanEdit(item){if(!item)return false;const w=who();return canEditItem(item,{isAdmin:w.isAdmin,known:w.known,roleOfWorkspace:wsRole,roleOfSheet:sheetRole});}
+export function viewsCanEdit(item){if(!item)return false;const w=who();if(['editor','admin','owner'].includes(accessItemRole(item.id)))return true;/* ADM-07: shared with me as an editor */return canEditItem(item,{isAdmin:w.isAdmin,known:w.known,roleOfWorkspace:wsRole,roleOfSheet:sheetRole});}
 export function viewsCanCreate(){const w=who();return canCreateItems({isAdmin:w.isAdmin,known:w.known,workspaceRoles:w.info?.workspaces||{},sheetRoles:w.info?.sheets||{}});}
 export function viewsHome(sheetIds){const w=who();return pickHome(S(),{current:ctx.workspaceId(),sheetIds,isAdmin:w.isAdmin,known:w.known,roleOfWorkspace:wsRole});}
 // VEW-08 / NAV-04: admins and people who edit at least one workspace may make workspaces (the nav worker
 // enforces the same rule on the server).
 export function viewsCanCreateWorkspace(){const w=who();if(w.isAdmin||!w.known)return true;return Object.values(w.info?.workspaces||{}).some(r=>['editor','admin','owner'].includes(r));}
 const editableWorkspaces=()=>S().workspaces.filter(w=>['editor','admin','owner'].includes(wsRole(w.id))||who().isAdmin||!who().known);
+
+// ADM-07 + VEW-01: on a dashboard shared with someone who can't open every source, a chart reading a hidden sheet says so.
+export const viewsChartError=(d,err)=>err==='Sheet not found'&&accessHiddenSources()[d?.id]?'This chart reads a sheet you don’t have access to.':err;
 
 // ---- Toast with an action button (Undo, Share)
 export function viewsToastAction(message,label,fn,ms=9000){

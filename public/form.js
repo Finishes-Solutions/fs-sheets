@@ -133,10 +133,13 @@
  if(update)findRows();
 
  // ---- send ----
+ // review 4 FRM-05: Contact questions suggest people on the project (name and role) as you type; an email stays allowed.
+ let contactPeople=[];if(form.querySelector('input[data-person]'))import('/people-picker.mjs').then(m=>{const src=()=>m.loadPeople({formId:cfg.id});src().then(l=>{contactPeople=l;});for(const i of form.querySelectorAll('input[data-person]'))m.attachPicker(i,{mode:'single',source:src});}).catch(()=>{});
  const btn=form.querySelector('button[type=submit]'),label=btn?.textContent||'Submit';
  form.addEventListener('submit',async e=>{e.preventDefault();clearErrors();
   if(update&&!chosen){fieldError('__row','Choose the row to update first.');return focusFirstError();}
   let bad=0;for(const b of form.querySelectorAll('#questions .q:not([hidden])')){const id=b.dataset.q,f=cfg.fields.find(x=>x.id===id);if(!f?.required)continue;const v=read(id),empty=v===''||v===false||(Array.isArray(v)&&!v.length);if(!empty)continue;fieldError(id,'This question needs an answer.');bad++;}
+  for(const i of form.querySelectorAll('#questions .q:not([hidden]) input[data-person]')){const v=i.value.trim();if(!v||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))continue;const hit=contactPeople.find(p=>p.name.toLowerCase()===v.toLowerCase());if(hit){i.value=hit.name;continue;}fieldError(i.closest('.q').dataset.q,contactPeople.length?'Choose a person from the list, or enter an email address.':'Enter an email address like name@example.com.');bad++;}// review 4 FRM-05
   const contact=[...form.querySelectorAll('#questions .q:not([hidden]) input[type=email]')].filter(i=>i.value.trim()&&!/^[^@\s]+@[^@\s]+$/.test(i.value.trim()));for(const i of contact){fieldError(i.closest('.q').dataset.q,'Enter an email address like name@example.com.');bad++;}
   if(fc){const failed=items.filter(i=>i.status==='error');if(failed.length){fieldError('__files',`Remove or retry ${failed.length===1?'the file that failed':'the files that failed'}.`);bad++;}
    else if(fc.required&&!items.length){fieldError('__files','Add at least one file.');bad++;}}
@@ -150,7 +153,7 @@
    const r=await fetch(`${api}/submit`,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify(payload)});const x=await r.json().catch(()=>({}));
    if(!r.ok){let placed=0;for(const [id,msg] of Object.entries(x.fieldErrors||{}))if(fieldError(id,msg))placed++;if(placed){focusFirstError();const rest=(x.problems||[]).filter(p=>!Object.values(x.fieldErrors||{}).includes(p));if(rest.length)show(rest.join(' '));return;}throw Error(x.error||'Could not send the form ('+r.status+').');}
    for(const it of items)if(it.preview)URL.revokeObjectURL(it.preview);items=[];paint();
-   form.hidden=true;$('form-done').hidden=false;window.scrollTo(0,0);$('again')?.focus();
+   form.hidden=true;$('form-done').hidden=false;window.scrollTo(0,0);$('again')?.focus();if(window.parent!==window)try{parent.postMessage({type:'sheets-form-done',rowId:x.rowId},location.origin);}catch{}/* FRM-07: tell the app's “Fill in here” dialog */
   }catch(e2){show(e2.message);}finally{btn.disabled=false;btn.textContent=label;}
  });
  $('again')?.addEventListener('click',()=>{form.reset();if(cfg.user&&$('q-__name'))$('q-__name').value=cfg.user.name;items=[];paint();clearErrors();refresh();form.hidden=false;$('form-done').hidden=true;if(update){unchoose();findRows();}window.scrollTo(0,0);});

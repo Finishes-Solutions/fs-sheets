@@ -89,7 +89,8 @@ test('checkWrite: editors edit; viewers cannot; commenters only add comments',()
  const com=bob([sh('sheet','s1','commenter')]),comment=n=>{n.sheets[0].rows[0].comments.push({id:'k1',text:'hi',by:'Bob'});};
  assert.doesNotThrow(()=>checkWrite(st,edit(comment),com));
  assert.throws(()=>checkWrite(st,edit(cell),com),/only add comments/);
- const withComment=edit(comment);assert.throws(()=>checkWrite(withComment,edit(n=>{n.sheets[0].rows[0].comments=[];}),com),/only add comments/,'cannot delete comments');
+ const withComment=edit(comment);assert.doesNotThrow(()=>checkWrite(withComment,edit(n=>{n.sheets[0].rows[0].comments=[];}),com),'may delete their own comment');// review 4 CEL-04
+ const adaComment=edit(n=>{n.sheets[0].rows[0].comments.push({id:'k2',text:'hi',by:'Ada'});});assert.throws(()=>checkWrite(adaComment,edit(n=>{n.sheets[0].rows[0].comments=[];}),com),/author or a sheet owner/,'cannot delete others’ comments');
  assert.throws(()=>checkWrite(st,edit(n=>{n.sheets[0].rows[0].attachments.push({name:'f',data:'data:,'});}),com),/only add comments/,'attachments need editor');
  assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.sheets[0].rows[0].watchers=['Bob'];}),com),'watch a row');
  assert.throws(()=>checkWrite(st,edit(n=>{n.sheets[0].rows[0].watchers=['Ada'];}),com),/only add comments/,'but not for others');
@@ -109,8 +110,10 @@ test('checkWrite: creating, deleting and moving sheets; workspaces and folders',
  const move=n=>{n.sheets[0].workspaceId='w2';n.sheets[0].folderId=null;};
  assert.throws(()=>checkWrite(st,edit(move),bob([sh('sheet','s1','admin')])),/editor access to “Finance”/);
  assert.doesNotThrow(()=>checkWrite(st,edit(move),bob([sh('sheet','s1','admin'),sh('workspace','w2','editor')])));
- // New workspace: anyone signed in; its creator may fill it in the same save.
- const r=checkWrite(st,edit(n=>{n.workspaces.push({id:'w9',name:'Mine'});n.sheets.push(sheet('s9','w9'));n.folders.push({id:'f9',workspaceId:'w9',name:'F'});}),bob([]));
+ // New workspace (NAV-04): admins and staff (editor or above on a workspace); its creator may fill it in the same save.
+ assert.throws(()=>checkWrite(st,edit(n=>{n.workspaces.push({id:'w9',name:'Mine'});}),bob([])),/create workspaces/);
+ assert.throws(()=>checkWrite(st,edit(n=>{n.workspaces.push({id:'w9',name:'Mine'});}),bob([sh('sheet','s1','owner'),sh('workspace','w2','commenter')])),/create workspaces/,'sheet shares and read-only workspace roles do not count');
+ const r=checkWrite(st,edit(n=>{n.workspaces.push({id:'w9',name:'Mine'});n.sheets.push(sheet('s9','w9'));n.folders.push({id:'f9',workspaceId:'w9',name:'F'});}),bob([sh('workspace','w2','editor')]));
  assert.deepEqual(r.addedWorkspaces,['w9']);
  assert.throws(()=>checkWrite(st,edit(n=>{n.workspaces[0].name='Renamed';}),bob([sh('workspace','w1','editor')])),/owner or admin of “Ops”/);
  assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.workspaces[0].name='Renamed';}),bob([sh('workspace','w1','admin')])));

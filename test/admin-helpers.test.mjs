@@ -56,12 +56,12 @@ test('pagination clamps and reports ranges',()=>{
 test('audit query string: blanks skipped, stable order, dates become whole local days',()=>{
  const f={...emptyAuditFilters(),q:' budget ',userId:'u1',sheetId:'s 1',from:'2026-03-01',to:'2026-03-31'};
  const q=new URLSearchParams(auditQuery(f,{limit:50,offset:0,format:'csv'}));
- assert.deepEqual([...q.keys()],['q','userId','sheetId','from','to','limit','offset','format']);
+ assert.deepEqual([...q.keys()],['q','userId','sheetId','from','to','hideSignIns','limit','offset','format']);// ADM-04: sign-ins hidden by default
  assert.equal(q.get('q'),'budget');assert.equal(q.get('sheetId'),'s 1');assert.equal(q.get('offset'),'0');
  const b=dayBounds('2026-03-01','2026-03-31');assert.equal(q.get('from'),b.from);assert.equal(q.get('to'),b.to);
  const from=new Date(b.from),to=new Date(b.to);
  assert.equal(from.getDate(),1);assert.equal(from.getHours(),0);assert.equal(to.getDate(),31);assert.equal(to.getHours(),23);assert.equal(to.getMilliseconds(),999);
- assert.equal(auditQuery(emptyAuditFilters()),'');
+ assert.equal(auditQuery(emptyAuditFilters()),'hideSignIns=1');assert.equal(auditQuery({...emptyAuditFilters(),hideSignIns:''}),'');
  assert.equal(auditQuery({from:'03/01/2026'}),'','invalid dates are dropped');
  assert.equal(activeFilterCount(f),5);
 });
