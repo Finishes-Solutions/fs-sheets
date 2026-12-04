@@ -179,3 +179,24 @@ test('app.js wires the cells helpers in with marked lines', async () => {
  const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
  assert.match(html,/grid-cells\.css/);
 });
+
+test('a date or number format chosen in the Format menu wins over the cells defaults; parsing accepts both', async () => {
+ const {dateShown,cellsPanelDate}=await import('../public/cells-format.mjs');
+ const {DATE_FORMATS}=await import('../lib/columns.mjs');
+ const short={type:'date',name:'Due',dateFormat:'short'};
+ assert.equal(cellsText('2026-10-05',short),'Oct 5, 2026');
+ assert.equal(cellsText('2026-10-05',{type:'date'}),'10/05/2026');
+ assert.equal(cellsText('2026-10-05',{type:'date',dateFormat:'iso'}),'2026-10-05');
+ assert.equal(cellsEditText('2026-10-05',short),'Oct 5, 2026');
+ assert.equal(cellsRawText(short,'2026-10-05'),'Oct 5, 2026');
+ assert.match(cellsDateAttrs(short,'2026-10-05'),/data-date-format="short"/);
+ assert.equal(dateShown('2026-10-05','day'),'5 Oct 2026');
+ assert.equal(dateShown('2026-10-05',''),'10/05/2026');
+ assert.deepEqual(cellsPanelDate(short,'2026-10-05',false),{value:'Oct 5, 2026',type:'text',attrs:' data-date-kind="date" data-us-date="" data-date-format="short"'});
+ assert.deepEqual(cellsPanelDate(short,'2026-10-05',true),{value:'2026-10-05',type:'date',attrs:''});
+ for(const t of ['Oct 5, 2026','5 Oct 2026','10/05/2026','2026-10-05','October 5 2026'])assert.equal(parseCell(short,t),'2026-10-05',t);
+ assert.equal(DATE_FORMATS[0][1],'03/04/2026 (standard)');
+ assert.equal(cellsText(1234.5,{type:'currency',decimals:0}),'$1,235');
+ assert.equal(parseCell({type:'currency',name:'Cost',decimals:0},'$1,235'),1235);
+ assert.equal(normalizeDate('Oct 5, 2026'),'2026-10-05');
+});

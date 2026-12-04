@@ -5,6 +5,7 @@ import {columnTypes,systemTypes} from '../lib/columns.mjs';
 import {DATA_TYPES,dataGlyphs,dataTypeHints,dataSections,dataColumnFields} from '../lib/columns-data.mjs';// v0.14 columns-data
 import {fieldGlyphs,fieldHints,fieldSections,fieldColumnProps} from '../lib/columns-field.mjs';// v0.14 columns-field
 import {optionColorsFrom} from './cells-format.mjs';// GRD-07: a colour per dropdown choice
+import {connectionColumnFields,connectionSheet} from './column-connection.mjs';// TBX-08: Connection section
 
 export const typeGroups=[
  ['Common',['text','number','currency','percent','date','checkbox','select','contact']],
@@ -35,6 +36,7 @@ export function typeSections(type){
  if(['autoNumber','itemId'].includes(type))s.add('numbering');
  if(type==='currency')s.add('currency');
  if(type==='mirror')s.add('mirror');
+ if(type==='connected'){s.add('connection');s.delete('formula');}// TBX-08
  if(type==='progress')s.add('progress');
  for(const k of dataSections(type))s.add(k);// v0.14 columns-data
  for(const k of fieldSections(type))s.add(k);// v0.14 columns-field
@@ -72,6 +74,7 @@ export function buildColumn(f,columns,existing,makeId){
  if(DATA_TYPES.includes(type))Object.assign(c,dataColumnFields(type,f,existing||{}));// v0.14 columns-data
  Object.assign(c,fieldColumnProps(type,f,existing));// v0.14 columns-field
  if(type==='select'){const {optionColors}=optionColorsFrom(f,c.options,existing);if(Object.keys(optionColors).length)c.optionColors=optionColors;else delete c.optionColors;}// GRD-07
+ if(type==='connected')Object.assign(c,connectionColumnFields(f,existing||{},connectionSheet()));// TBX-08
  if(type==='mirror'&&(!c.connectionColumnId||!c.mirrorColumn))throw Error('Choose a connected column and mirrored field');
  if(type==='progress'&&!c.progressColumnIds.length)throw Error('Choose at least one checkbox to track progress');
  if(systemTypes.includes(type)&&c.formula)throw Error('Automatic columns cannot have formulas.');

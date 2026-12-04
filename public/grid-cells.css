@@ -83,3 +83,7 @@ input.cell-invalid:not(.cell-input),textarea.cell-invalid:not(.cell-input),selec
 .panel-fix-list .text-button{padding:0;border:0;background:none;color:#7a2410;text-decoration:underline;cursor:pointer;font:inherit}
 /* Phone cards (GRD-07): the two extra choice colours. */
 .m-pill[data-tone=red]{background:#c4320a;color:#fff}.m-pill[data-tone=purple]{background:#f3eefe;color:#6941c6}
+/* CEL-07: linked-row and other rich cells stay on one line too (no half-cut second line in 34 px rows). */
+.page-sheet .wrap-clipped .grid.grid-soft td.cell .rich-cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;text-align:inherit}
+/* Approval cells someone can't decide (CEL-05) wrap the pill and name in a span: keep them side by side. */
+.page-sheet .grid.grid-soft td.cell .cell-inner>span:has(>.approval-chip){display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow:hidden}

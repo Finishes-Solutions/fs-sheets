@@ -64,6 +64,8 @@ export function optionColorsSection(existing){
 
 // ---- Cell text (CEL-07) ----
 const pad=n=>String(n).padStart(2,'0');
+// A stored date in the column's chosen format (Format menu), or MM/DD/YYYY.
+export const dateShown=(iso,fmt)=>fmt?displayCell(iso,{type:'date',dateFormat:fmt}):usDate(iso);
 export function usDate(v){const m=String(v??'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[2]}/${m[3]}/${m[1]}`:String(v??'');}
 const clock=(h,min)=>`${h%12||12}:${pad(min)} ${h<12?'AM':'PM'}`;
 export function usDateTime(v){
@@ -83,7 +85,7 @@ export function cellsText(v,c){
  if(v===''||v==null)return '';
  if(typeof v==='string'&&v.startsWith('#'))return displayCell(v,c);
  switch(c?.type){
-  case 'date':return typeof v==='string'?usDate(v):displayCell(v,c);
+  case 'date':return typeof v==='string'&&!c.dateFormat?usDate(v):displayCell(v,c);// a format chosen in the Format menu wins
   case 'datetime':return typeof v==='string'?usDateTime(v):displayCell(v,c);
   case 'createdAt':case 'updatedAt':return stampText(v);
   case 'latestComment':return mentionText(v);
@@ -106,14 +108,14 @@ export function cellsEditText(v,c){
 export function cellsRawText(c,raw){
  if(typeof raw==='string'&&raw.startsWith('='))return raw;
  if(c?.type==='percent')return percentEditText(raw??'');
- if(c?.type==='date'&&typeof raw==='string')return usDate(raw);
+ if(c?.type==='date'&&typeof raw==='string')return c.dateFormat?displayCell(raw,c):usDate(raw);
  if(c?.type==='datetime'&&typeof raw==='string')return usDateTime(raw);
  return raw??'';
 }
 // Date inputs that take US text: the picker reads data-date-kind and writes 11/17/2026 back (data-us-date).
 export function cellsDateAttrs(c,raw){
  if(typeof raw==='string'&&raw.startsWith('='))return '';
- return c?.type==='date'?' data-date-kind="date" data-us-date=""':c?.type==='datetime'?' data-date-kind="datetime-local" data-us-date=""':'';
+ return c?.type==='date'?` data-date-kind="date" data-us-date=""${c.dateFormat?` data-date-format="${escHTML(c.dateFormat)}"`:''}`:c?.type==='datetime'?' data-date-kind="datetime-local" data-us-date=""':'';
 }
 
 // Row panel date field: US text with the app's picker, or (on phones, FLD-02) the native date input with ISO.

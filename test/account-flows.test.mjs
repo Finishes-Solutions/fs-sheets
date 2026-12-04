@@ -56,6 +56,7 @@ test('notification settings: get, save, mirror into People, enforced in saves, h
  s=await state(admin);assert.deepEqual(s.state.people.find(p=>p.id===bob.id).notify,want,'account settings win');
  // Emails: an assignment (Owner contact column) emails Bob; a mention doesn't (he turned mentions off).
  const sheet=s.state.sheets[0],owner=sheet.columns.find(c=>c.name==='Owner').id;
+ assert.equal((await json('/api/shares/sheet/'+sheet.id,{cookie:admin,body:{userId:bob.id,role:'viewer'}})).status,200);s=await state(admin);// review 4 CEL-04: mentions reach only people who can open the sheet
  {const next=structuredClone(s.state),sh=next.sheets[0];sh.rows[0].cells[owner]='Bob';sh.rows[1].comments.push({id:'c1',text:'@[Bob] look',by:'Ada',at:new Date().toISOString(),mentions:[bob.id]});r=await patch(admin,s,next,'Assign');assert.equal(r.status,200);}
  for(let i=0;i<50&&smtp.messages.length<1;i++)await new Promise(x=>setTimeout(x,100));await new Promise(x=>setTimeout(x,300));
  assert.deepEqual(smtp.messages.map(m=>[m.to,smtp.subject(m)]),[['bob@example.com','Ada assigned you in '+sheet.name]]);

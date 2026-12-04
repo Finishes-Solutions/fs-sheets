@@ -89,7 +89,8 @@ test('checkWrite: editors edit; viewers cannot; commenters only add comments',()
  const com=bob([sh('sheet','s1','commenter')]),comment=n=>{n.sheets[0].rows[0].comments.push({id:'k1',text:'hi',by:'Bob'});};
  assert.doesNotThrow(()=>checkWrite(st,edit(comment),com));
  assert.throws(()=>checkWrite(st,edit(cell),com),/only add comments/);
- const withComment=edit(comment);assert.throws(()=>checkWrite(withComment,edit(n=>{n.sheets[0].rows[0].comments=[];}),com),/only add comments/,'cannot delete comments');
+ const withComment=edit(comment);assert.doesNotThrow(()=>checkWrite(withComment,edit(n=>{n.sheets[0].rows[0].comments=[];}),com),'may delete their own comment');// review 4 CEL-04
+ const adaComment=edit(n=>{n.sheets[0].rows[0].comments.push({id:'k2',text:'hi',by:'Ada'});});assert.throws(()=>checkWrite(adaComment,edit(n=>{n.sheets[0].rows[0].comments=[];}),com),/author or a sheet owner/,'cannot delete others’ comments');
  assert.throws(()=>checkWrite(st,edit(n=>{n.sheets[0].rows[0].attachments.push({name:'f',data:'data:,'});}),com),/only add comments/,'attachments need editor');
  assert.doesNotThrow(()=>checkWrite(st,edit(n=>{n.sheets[0].rows[0].watchers=['Bob'];}),com),'watch a row');
  assert.throws(()=>checkWrite(st,edit(n=>{n.sheets[0].rows[0].watchers=['Ada'];}),com),/only add comments/,'but not for others');

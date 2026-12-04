@@ -104,7 +104,7 @@ test('accounts, sharing and permissions are enforced by the server',async t=>{
   let d=await state(danC);{const next=structuredClone(d.state);next.sheets[0].rows[0].cells[col]='Dan';r=await patch(danC,d,next);assert.equal(r.status,403);assert.match(r.body.error,/only add comments/);}
   {const next=structuredClone(d.state);next.sheets[0].rows[0].comments.push({id:uid(),text:'Looks good',by:'Dan',at:new Date().toISOString()});r=await patch(danC,d,next,'Comment');assert.equal(r.status,200,JSON.stringify(r.body));}
   d=await state(danC);assert.equal(d.state.sheets[0].rows[0].comments.at(-1).text,'Looks good');
-  {const next=structuredClone(d.state);next.sheets[0].rows[0].comments=[];assert.equal((await patch(danC,d,next)).status,403,'commenters cannot delete comments');}
+  {const next=structuredClone(d.state);next.sheets[0].rows[0].comments.at(-1).by='Ada';assert.equal((await patch(danC,d,next)).status,403,'commenters cannot change who wrote a comment');}// review 4 CEL-04: authors may delete their own
   {const next=structuredClone(d.state);next.settings={...next.settings,company:'Dan Inc'};r=await patch(danC,d,next);assert.equal(r.status,403);}
 
   // Undo: Bob undoes his own latest change (same client session header).
