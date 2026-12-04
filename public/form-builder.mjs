@@ -11,6 +11,8 @@ import {formItems,questionIds,moveItem,defaultQuestionIds,conditionProblems,resp
 import {qrSVG} from '/lib/qr.mjs';
 import {fileUrl} from '/lib/files-state.mjs';
 import {uploadFile} from '/files.mjs';
+import {accessRole} from '/access-ui.mjs';import {isReadOnlyRole} from '/access-helpers.mjs';// FRM-08: viewers only see Open page and Copy link
+const canEditForms=s=>!!s&&!isReadOnlyRole(accessRole(s));
 
 let ctx={getState:()=>null,workspaceId:()=>null,sheetId:()=>null,modal:()=>{},mutate:async()=>false,toast:m=>console.info(m),esc:s=>String(s??''),icon:()=>'',uid:()=>crypto.randomUUID(),dialog:null,actions:null,pageHeader:null,trashDays:()=>30};
 const esc=v=>ctx.esc(v),ic=(n,s=16)=>ctx.icon(n,s);
@@ -33,12 +35,14 @@ export function initFormBuilder(c){
  ctx={...ctx,...c};
  Object.assign(ctx.actions,{
   'new-form':newForm,
-  'edit-form':el=>{const s=sheetById(el.dataset.sheet),f=s?.forms?.find(x=>x.id===el.dataset.id);if(!f)return ctx.toast('That form no longer exists.');formBuilder(s,f,{tab:el.dataset.tab});},
+  'edit-form':el=>{const s=sheetById(el.dataset.sheet),f=s?.forms?.find(x=>x.id===el.dataset.id);if(!f)return ctx.toast('That form no longer exists.');if(!canEditForms(s))return ctx.toast(`Only editors of “${s.name}” can change this form.`);formBuilder(s,f,{tab:el.dataset.tab});},
   'form-share':el=>{const s=sheetById(el.dataset.sheet),f=s?.forms?.find(x=>x.id===el.dataset.id);if(f)formBuilder(s,f,{tab:'share'});},
   'delete-form':confirmDelete,
   'duplicate-form':duplicate,
   'toggle-form-closed':toggleClosed,
+  'open-form':fillHere,// FRM-07: the real form page, in a dialog
  });
+ if(typeof window!=='undefined')window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='sheets-form-done'&&ctx.dialog.classList.contains('fb-fill-dialog')){const s=sheetById(ctx.dialog.dataset.fillSheet);ctx.toast(`Response added to ${s?.name||'the sheet'}.`);}});
  const d=ctx.dialog;
  d.addEventListener('input',onInput);d.addEventListener('change',onChange);d.addEventListener('click',onClick);
  d.addEventListener('keydown',onKey);d.addEventListener('pointerdown',onPointerDown);
@@ -54,9 +58,10 @@ const wsSheets=()=>(state()?.sheets||[]).filter(s=>s.workspaceId===ctx.workspace
 // ---- Forms page -------------------------------------------------------------------------------------
 export function formsPage(){
  loadCSS();
- const head=ctx.pageHeader?ctx.pageHeader('LESS CHASING. MORE DOING.','Forms','Collect structured information directly into your sheets.',`<button type="button" class="primary" data-action="new-form">+ Create form</button>`):'';
+ const can=wsSheets().some(canEditForms);
+ const head=ctx.pageHeader?ctx.pageHeader('LESS CHASING. MORE DOING.','Forms','Collect structured information directly into your sheets.',can?`<button type="button" class="primary" data-action="new-form">+ Create form</button>`:''):'';
  const cards=wsSheets().flatMap(s=>(s.forms||[]).map(f=>formCard(s,f)));
- if(!cards.length)return head+`<div class="page-body"><section class="fb-empty">${FORM_SVG}<h2>Turn requests into rows</h2><p>Build an intake form from a sheet’s columns — punch items, RFIs, daily logs. Crews can fill it in on a phone without an account.</p><button type="button" class="primary" data-action="new-form">+ Create form</button></section></div>`;
+ if(!cards.length)return head+`<div class="page-body"><section class="fb-empty">${FORM_SVG}<h2>Turn requests into rows</h2><p>Build an intake form from a sheet’s columns — punch items, RFIs, daily logs. Crews can fill it in on a phone without an account.</p>${can?'<button type="button" class="primary" data-action="new-form">+ Create form</button>':'<p class="fb-card-note">Sheet editors can create forms here.</p>'}</section></div>`;
  return head+`<div class="page-body sheet-cards fb-cards">${cards.join('')}</div>`;
 }
 function formCard(s,f){
@@ -65,22 +70,30 @@ function formCard(s,f){
  return `<article class="panel fb-card${f.closed?' is-closed':''}"><div class="fb-card-top"><span class="eyebrow">${esc(s.name)}</span>${status}</div>
  <h2>${esc(f.name)}</h2><p>${esc(f.description||'Adds a new row to this sheet for each response.')}</p>
  <div class="fb-card-meta">${n} question${n===1?'':'s'} · ${resp.toLocaleString()} response${resp===1?'':'s'}${f.allowFiles?' · files':''}${f.mode==='update'?' · updates rows':''}</div>
- <div class="fb-card-actions"><button type="button" class="primary" data-action="edit-form" ${ids}>Edit</button><button type="button" class="secondary" data-action="open-form-page" data-id="${esc(f.id)}">Open page</button><button type="button" class="secondary" data-action="copy-form-link" data-id="${esc(f.id)}">${ic('link',14)} Copy link</button>
+ ${canEditForms(s)?'':`<div class="fb-card-actions"><button type="button" class="primary" data-action="open-form-page" data-id="${esc(f.id)}">Open page</button><button type="button" class="secondary" data-action="copy-form-link" data-id="${esc(f.id)}">${ic('link',14)} Copy link</button></div><p class="fb-card-note">Only editors of “${esc(s.name)}” can change this form.</p></article>`}${!canEditForms(s)?'':`<div class="fb-card-actions"><button type="button" class="primary" data-action="edit-form" ${ids}>Edit</button><button type="button" class="secondary" data-action="open-form-page" data-id="${esc(f.id)}">Open page</button><button type="button" class="secondary" data-action="copy-form-link" data-id="${esc(f.id)}">${ic('link',14)} Copy link</button>
  <details class="fb-menu"><summary aria-label="More actions for ${esc(f.name)}">${ic('more',16)}</summary><div class="fb-menu-pop" role="menu">
   <button type="button" role="menuitem" data-action="form-share" ${ids}>Share &amp; QR code</button>
   <button type="button" role="menuitem" data-action="open-form" ${ids}>Fill in here</button>
   <button type="button" role="menuitem" data-action="duplicate-form" ${ids}>Duplicate</button>
   <button type="button" role="menuitem" data-action="toggle-form-closed" ${ids}>${f.closed?'Reopen form':'Close form'}</button>
-  <hr><button type="button" role="menuitem" class="fb-danger-item" data-action="delete-form" ${ids}>Delete…</button></div></details></div></article>`;
+  <hr><button type="button" role="menuitem" class="fb-danger-item" data-action="delete-form" ${ids}>Delete…</button></div></details></div></article>`}`;
 }
 
 // ---- Card actions ----------------------------------------------------------------------------------
 function newForm(){
- const ss=wsSheets();if(!ss.length)return ctx.toast('Create a sheet first.');
+ const ss=wsSheets().filter(canEditForms);if(!ss.length)return ctx.toast(wsSheets().length?'Only sheet editors can create forms.':'Create a sheet first.');
  if(ss.length===1)return formBuilder(ss[0]);
  const cur=ss.some(s=>s.id===ctx.sheetId())?ctx.sheetId():ss[0].id;
  ctx.modal('Choose a destination sheet',`<p class="hint">Each response adds a row to this sheet.</p><label class="field">Sheet<select name="sheet">${ss.map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`,f=>{setTimeout(()=>formBuilder(sheetById(f.sheet)),0);},'Continue');
  ctx.dialog.classList.remove('form-builder-dialog');
+}
+// FRM-07: "Fill in here" shows the form page itself (required marks, help, conditions, photos), not a second renderer.
+function fillHere(el){
+ const s=sheetById(el.dataset.sheet),f=s?.forms?.find(x=>x.id===el.dataset.id);if(!f)return ctx.toast('That form no longer exists.');
+ ctx.modal(f.name,`<iframe class="fb-fill-frame" src="/f/${encodeURIComponent(f.id)}?embed=1" title="${esc(f.name)}"></iframe>`,()=>true,'Done');
+ const d=ctx.dialog;d.classList.add('wide-dialog','fb-fill-dialog');d.dataset.fillSheet=s.id;
+ d.querySelector('.modal-foot button[data-action="close"]:not([aria-label])')?.remove();
+ d.addEventListener('close',()=>{d.classList.remove('fb-fill-dialog');delete d.dataset.fillSheet;},{once:true});
 }
 function find(el){const s=sheetById(el.dataset.sheet),f=s?.forms?.find(x=>x.id===el.dataset.id);if(!f)throw Error('That form no longer exists.');return {s,f};}
 function confirmDelete(el){

@@ -115,6 +115,9 @@ test('accounts, sharing and permissions are enforced by the server',async t=>{
   {s=await state(admin);const next=structuredClone(s.state);next.sheets.find(x=>x.id===s1).rows[3].cells[col]='Admin edit';await json('/api/patch',{cookie:admin,body:{revision:s.revision,patch:diffState(s.state,next)}});}
   c=await state(carolC);r=await json('/api/undo',{cookie:carolC,body:{revision:c.revision}});assert.equal(r.status,403);
 
+  // NAV-04: only admins and staff (editor or above on a workspace) may create workspaces; a sheet-level editor can't.
+  b=await state(bobC);{const next=structuredClone(b.state);next.workspaces.push({id:uid(),name:'Not allowed'});r=await patch(bobC,b,next,'New workspace');assert.equal(r.status,403);assert.match(r.body.error,/create workspaces/);}
+  {const w4=uid();s=await state(admin);const next=structuredClone(s.state);next.workspaces.push({id:w4,name:'Bob team'});assert.equal((await patch(admin,s,next,'Bob team')).status,200);assert.equal((await json('/api/shares/workspace/'+w4,{cookie:admin,body:{userId:bob.id,role:'editor'}})).status,200);}
   // Creating a workspace makes you its owner; you can then share it.
   b=await state(bobC);const w3=uid();
   {const next=structuredClone(b.state);next.workspaces.push({id:w3,name:'Bob space'});next.sheets.push(cloneSheet(b.state.sheets[0],{workspaceId:w3,name:'Bob plan'}));r=await patch(bobC,b,next,'New workspace');assert.equal(r.status,200,JSON.stringify(r.body));}

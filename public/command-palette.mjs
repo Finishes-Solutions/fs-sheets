@@ -28,8 +28,8 @@ export function buildIndex(state,ctx){
  for(const w of state.workspaces)add({key:'workspace:'+w.id,kind:'workspace',label:w.name,icon:'folder',detail:'Workspace · '+state.sheets.filter(s=>s.workspaceId===w.id).length+' sheets',workspaceId:w.id,loc:{page:'home',workspaceId:w.id}});
  for(const f of state.folders||[])add({key:'folder:'+f.id,kind:'folder',label:f.name,icon:'folder',detail:'Folder · '+(ws.get(f.workspaceId)?.name||''),workspaceId:f.workspaceId,loc:{page:'home',workspaceId:f.workspaceId,folderId:f.id}});
  for(const s of state.sheets){
-  const path=[ws.get(s.workspaceId)?.name,folders.get(s.folderId)?.name].filter(Boolean).join(' › ');
-  add({key:'sheet:'+s.id,kind:'sheet',label:s.name,icon:'sheet',detail:path,workspaceId:s.workspaceId,loc:{page:'sheet',sheetId:s.id,workspaceId:s.workspaceId},url:buildPath({page:'sheet',sheetId:s.id})});
+  const path=[ws.get(s.workspaceId)?.name,folders.get(s.folderId)?.name].filter(Boolean).join(' › '),tpl=!!folders.get(s.folderId)?.template;// FLD-08: templates are tagged and ranked last
+  add({key:'sheet:'+s.id,kind:'sheet',label:s.name,icon:'sheet',detail:(tpl?'Template · ':'')+path,demote:tpl,workspaceId:s.workspaceId,loc:{page:'sheet',sheetId:s.id,workspaceId:s.workspaceId},url:buildPath({page:'sheet',sheetId:s.id})});
   for(const f of s.forms||[])add({key:'form:'+f.id,kind:'form',label:f.name,icon:'forms',detail:'Form · '+s.name+(path?' · '+path:''),workspaceId:s.workspaceId,form:{sheet:s.id,id:f.id},loc:{page:'forms',workspaceId:s.workspaceId}});
   for(const a of s.automations||[])add({key:'automation:'+s.id+':'+a.id,kind:'automation',label:a.name||'Untitled workflow',icon:'automations',detail:'Automation · '+s.name+(a.enabled===false?' · paused':''),workspaceId:s.workspaceId,loc:{page:'sheet',sheetId:s.id,workspaceId:s.workspaceId},then:'sheet-automations',url:buildPath({page:'sheet',sheetId:s.id})});
  }
