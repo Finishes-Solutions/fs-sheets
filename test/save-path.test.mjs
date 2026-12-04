@@ -78,10 +78,11 @@ test('patch saves: small responses, stale-tab merges, conflicts, patch-based und
   cur=await get();assert.equal(cur.state.sheets[0].name,base.state.sheets[0].name,'redo re-applied the change on top of the legacy snapshot');
   // Stack is now [A edit (tab-a), B merge (tab-b), legacy redo (tab-a)]. Undo the redo first.
   r=await post('undo',{revision:cur.revision},'tab-a');assert.equal(r.status,200);assert.equal(r.state.sheets[0].name,'Legacy name');
-  assert.equal((await post('undo',{revision:r.revision},'tab-a')).status,409,'tab B owns the next change');
+  // TBX-02: undo is personal. Tab A undoes its own older edit even though tab B saved after it; B's edit stays.
+  r=await post('undo',{revision:r.revision},'tab-a');assert.equal(r.status,200,'tab A undoes its own change under tab B’s');
+  assert.equal(r.state.sheets[0].rows[0].cells[c0]??'',base.state.sheets[0].rows[0].cells[c0]??'','tab A edit undone');assert.equal(r.state.sheets[0].rows[1].cells[c1],'B edit','tab B edit kept');
   r=await post('undo',{revision:r.revision},'tab-b');assert.equal(r.status,200);
-  assert.equal(r.state.sheets[0].rows[1].cells[c1]??'',base.state.sheets[0].rows[1].cells[c1]??'','tab B edit undone');assert.equal(r.state.sheets[0].rows[0].cells[c0],'A edit','tab A edit kept');
-  r=await post('undo',{revision:r.revision},'tab-a');assert.equal(r.status,200);assert.equal(r.state.sheets[0].rows[0].cells[c0]??'',base.state.sheets[0].rows[0].cells[c0]??'','tab A edit undone');
+  assert.equal(r.state.sheets[0].rows[1].cells[c1]??'',base.state.sheets[0].rows[1].cells[c1]??'','tab B edit undone');
   r=await post('redo',{revision:r.revision},'tab-a');assert.equal(r.status,200);assert.equal(r.state.sheets[0].rows[0].cells[c0],'A edit');
   assert.deepEqual((await get()).state,r.state);
  }finally{if(proc?.exitCode===null)await stop();await rm(dir,{recursive:true,force:true});}

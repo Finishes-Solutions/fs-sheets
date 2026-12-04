@@ -260,7 +260,7 @@ export function openShareDialog(type,id){
  paintShare();loadShare();if(isSysAdmin()&&users.status==='idle')loadUsers();resetShareGroups();/* v0.14 access */
 }
 async function loadShare(){
- const {type,id}=share;try{const x=await api('GET',`/api/shares/${type}/${encodeURIComponent(id)}`);if(share.type!==type||share.id!==id)return;share.shares=x.shares||[];share.myRole=x.myRole||null;share.groupShares=x.groupShares||[];share.requests=x.requests||[];/* v0.14 access */share.status='ready';
+ const {type,id}=share;try{const x=await api('GET',`/api/shares/${type}/${encodeURIComponent(id)}`);if(share.type!==type||share.id!==id)return;share.shares=x.shares||[];share.myRole=x.myRole||null;share.askNames=x.askNames||[];/* TBX-05 */share.groupShares=x.groupShares||[];share.requests=x.requests||[];/* v0.14 access */share.status='ready';
   if(type==='sheet'){const ws=sheetById(id)?.workspaceId;share.inherited=ws?await api('GET',`/api/shares/workspace/${encodeURIComponent(ws)}`).then(y=>y.shares||[]).catch(()=>null):null;}
  }catch(e){share.status='error';share.error=e.message;share.code=e.status||0;}
  paintShare();
@@ -285,6 +285,7 @@ function shareBody(){
  const inheritedNote=share.type==='sheet'?(share.inherited===null?'<p class="admin-note">Workspace members may also have access through the workspace.</p>':`<p class="admin-note">Someone’s role on a sheet is the higher of their workspace role and their sheet role.</p>`):'<p class="admin-note">Workspace roles apply to every sheet in the workspace.</p>';
  const legend=`<details class="admin-legend"><summary>What can each role do?</summary><ul><li><b>Viewer</b> can open and read.</li><li><b>Commenter</b> can also comment.</li><li><b>Editor</b> can change rows, cells and columns.</li><li><b>Admin</b> can also manage sharing and settings.</li><li><b>Owner</b> has full control, including deleting.</li></ul></details>`;
  const wsLink=share.type==='sheet'&&manage&&sheetById(share.id)?btn(ic('folder',14)+' Workspace sharing','share-open-workspace','','admin-small'):'';
+ if(!manage&&!share.shares.length)return `<div class="admin-state" role="status"><b>You can’t see who has access</b><span>Only owners and admins of this ${share.type} can see and change sharing.${share.askNames?.length?' Ask '+esc(share.askNames.slice(0,2).join(' or '))+' if someone else needs access.':''}</span></div>`+legend;// TBX-05: viewers and commenters
  return add+`<h3 class="admin-h3">People with access <span>${rows.length}</span>${wsLink}</h3>`+(list?`<ul class="admin-share-list">${list}</ul>`:'<p class="admin-muted">Only system admins can open this right now.</p>')+shareGroupsSection()/* v0.14 access */+inheritedNote+legend;
 }
 
