@@ -65,6 +65,7 @@
  #app.phone-nav-open>.sidebar.phone-drawer>*{flex:none}
  #app.phone-nav-open>.sidebar.phone-drawer>.brand{order:0}
  #app.phone-nav-open>.sidebar.phone-drawer>.workspace-control{order:1}
+ #app.phone-nav-open>.sidebar.phone-drawer>.nav-tree-filter{order:2}/* review 4 nav: the tree's filter box sits between its label and the tree */
  #app.phone-nav-open>.sidebar.phone-drawer>.section-label{order:2;display:flex!important;align-items:center;gap:6px;margin-top:8px}
  #app.phone-nav-open>.sidebar.phone-drawer>.sheet-tree{order:3}
  #app.phone-nav-open>.sidebar.phone-drawer>.phone-more-tools{order:4;display:grid;grid-template-columns:1fr auto;grid-template-areas:"t b" "s b";align-items:center;gap:2px 10px;width:100%;min-height:52px;margin:16px 0 4px;padding:8px 12px;border:1px solid #e2e2e4;border-radius:10px;background:#fff;color:#1d1d1f;text-align:left;font:inherit}
@@ -73,9 +74,9 @@
  #app.phone-nav-open>.sidebar.phone-drawer>.phone-more-tools b{grid-area:b;font-weight:400}
  #app.phone-nav-open>.sidebar.phone-drawer>.core-navigation{order:5}
  #app.phone-nav-open>.sidebar.phone-drawer>.nav-group-label{order:6}
- #app.phone-nav-open>.sidebar.phone-drawer>.planning-navigation{order:7}
+ #app.phone-nav-open>.sidebar.phone-drawer>:is(.planning-navigation,.nav-planning){order:7}/* review 4 nav: Planning & data is one row (details.nav-planning) */
  #app.phone-nav-open>.sidebar.phone-drawer>.sidebar-bottom{order:8}
- #app.phone-nav-open>.sidebar.phone-drawer:not(.phone-tools-open)>:is(.core-navigation,.nav-group-label,.planning-navigation){display:none!important}
+ #app.phone-nav-open>.sidebar.phone-drawer:not(.phone-tools-open)>:is(.core-navigation,.nav-group-label,.planning-navigation,.nav-planning){display:none!important}
 }
 .m-late{font-weight:600;font-size:12px;color:#b42318}
 .m-tool-icon{width:44px;padding:0;display:inline-grid;place-items:center}
